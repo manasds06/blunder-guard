@@ -1,7 +1,7 @@
 "use client";
 
 import type { Reading } from "@/hooks/useRisk";
-import { BANDS, inkOn, riskBand } from "@/lib/chess/heat";
+import { duskOf } from "@/lib/coach/light";
 import type { Classification, MistakeReport } from "@/lib/coach/detector";
 
 const VERDICT: Record<Classification, string> = {
@@ -23,7 +23,7 @@ export type CoachFeedItem = {
 type Props = {
   items: CoachFeedItem[];
   activePly?: number | null;
-  /** How risky each turn was, for its color */
+  /** How risky each turn was, for its shadow */
   readings: Reading[];
   onSelect: (ply: number) => void;
   summary?: {
@@ -47,12 +47,12 @@ export function CoachPanel({
   biggestLesson,
   gameOver,
 }: Props) {
-  const heat = new Map(readings.map((r) => [r.ply, r.logit]));
+  const risk = new Map(readings.map((r) => [r.ply, r.logit]));
 
   return (
     <div className="flex flex-col gap-3">
       {gameOver && summary && (
-        <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
+        <div className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-3">
           <p className="label">After the game</p>
           <p className="mt-1.5 tabular text-sm text-[var(--fg)]/80">
             {summary.blunders} blunders, {summary.mistakes} mistakes, {summary.inaccuracies} inaccuracies,{" "}
@@ -67,7 +67,7 @@ export function CoachPanel({
       )}
 
       <ul
-        className="max-h-[34rem] space-y-[3px] overflow-y-auto"
+        className="max-h-[24rem] overflow-y-auto"
         data-testid="coach-feed"
       >
         {items.length === 0 && (
@@ -77,21 +77,23 @@ export function CoachPanel({
         )}
         {/* Newest first, so the last verdict is always in view */}
         {items.toReversed().map(({ ply, report, explaining }) => {
-          const logit = heat.get(ply) ?? null;
-          const band = logit === null ? null : riskBand(logit);
+          const logit = risk.get(ply) ?? null;
           return (
             <li key={ply}>
               <button
                 type="button"
-                className={`flex w-full items-center gap-2.5 rounded px-3 py-1.5 text-left font-semibold ${
-                  activePly === ply ? "outline-2 -outline-offset-2 outline-[var(--fg)]" : "hover:brightness-110"
+                className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1 text-left ${
+                  activePly === ply ? "bg-[var(--panel-2)]" : "hover:bg-[var(--hover)]"
                 }`}
-                style={band === null ? { background: "var(--panel-2)" } : { background: BANDS[band], color: inkOn(band) }}
                 onClick={() => onSelect(ply)}
               >
-                <span className="tabular w-6 text-sm opacity-75">{Math.floor(ply / 2) + 1}</span>
-                <span>{report.san}</span>
-                <span className="ml-auto text-sm">{explaining ? "…" : VERDICT[report.classification]}</span>
+                <span className="tabular w-6 text-sm text-[var(--muted)]">{Math.floor(ply / 2) + 1}</span>
+                <span className="w-14 font-semibold">{report.san}</span>
+                <span className="flex flex-1 items-center" aria-hidden>
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--fg)]" />
+                  {logit !== null && <span className="shadow-side" style={{ width: `${4 + duskOf(logit) * 88}%` }} />}
+                </span>
+                <span className={`text-sm ${report.classification === "BLUNDER" || report.classification === "MISTAKE" ? "font-semibold text-[var(--danger)]" : "text-[var(--muted)]"}`}>{explaining ? "…" : VERDICT[report.classification]}</span>
               </button>
             </li>
           );

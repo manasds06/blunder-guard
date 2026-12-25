@@ -2,10 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Chess } from "chess.js";
-import { HeatBoard } from "@/components/HeatBoard";
-import { boardTheme } from "@/lib/ui/board";
-import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
-import { useTapToMove } from "@/components/useTapToMove";
+import { Board } from "@/components/Board";
 import { isLegalMove, playUci } from "@/lib/chess/moves";
 import { REPERTOIRE, type OpeningLine } from "@/lib/openings/repertoire";
 import { getDueReviews, scheduleReview } from "@/lib/puzzles/srs";
@@ -77,39 +74,16 @@ export function OpeningsScreen() {
     [fen, line, missed, ply],
   );
 
-  const onDrop = useCallback(
-    ({ sourceSquare, targetSquare }: PieceDropHandlerArgs) =>
-      targetSquare ? attempt(sourceSquare, targetSquare) : false,
-    [attempt],
-  );
-  const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: !done, onMove: attempt });
-
-  const options = useMemo(
-    () => ({
-      id: "opening-board",
-      position: fen,
-      boardOrientation: line.side,
-      allowDragging: !done,
-      squareStyles: tapStyles,
-      onSquareClick,
-      ...boardTheme,
-      onPieceDrop: onDrop,
-    }),
-    [fen, line, done, onDrop, tapStyles, onSquareClick],
-  );
-
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
       <div className="flex flex-col items-center gap-4">
         <div className="board-width">
-          <h1 className="mt-1 text-4xl font-bold tracking-[-0.035em]">
+          <h1 className="mt-1 text-4xl font-semibold tracking-[-0.035em]">
             Opening trainer
           </h1>
         </div>
-        <div className="board-width">
-          <HeatBoard fen={fen} orientation={line.side}>
-            <Chessboard options={options} />
-          </HeatBoard>
+        <div className="board-width pt-[3%]">
+          <Board id="opening-board" fen={fen} orientation={line.side} movable={!done} onMove={attempt} />
         </div>
         <p
           className="tabular text-sm text-[var(--fg)]/80"

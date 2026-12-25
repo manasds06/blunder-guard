@@ -26,7 +26,7 @@ export function DashboardScreen() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mt-1 text-4xl font-bold tracking-[-0.035em]">
+      <h1 className="mt-1 text-4xl font-semibold tracking-[-0.035em]">
         Dashboard
       </h1>
       <p className="mt-2 text-sm text-[var(--muted)]">
@@ -49,7 +49,7 @@ export function DashboardScreen() {
       </div>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-xl font-bold">Blunders per game</h2>
+        <h2 className="mb-3 text-xl font-semibold">Blunders per game</h2>
         <Sparkline
           points={data.blundersPerGame.map((b) => b.blunders)}
           color="var(--danger)"
@@ -58,7 +58,7 @@ export function DashboardScreen() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-xl font-bold">Puzzle rating</h2>
+        <h2 className="mb-3 text-xl font-semibold">Puzzle rating</h2>
         <Sparkline
           points={data.puzzleRatingHistory.map((p) => p.rating)}
           color="var(--accent)"
@@ -67,7 +67,7 @@ export function DashboardScreen() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-xl font-bold">Win rate by bot elo</h2>
+        <h2 className="mb-3 text-xl font-semibold">Win rate by bot elo</h2>
         {data.winRateByElo.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No games recorded yet.</p>
         ) : (

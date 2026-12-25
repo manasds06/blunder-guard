@@ -51,7 +51,7 @@ test("a wrong answer shows the solution, and an underpromotion is not a queen", 
 test("ticking a theme does not throw away the current puzzle", async ({ page }) => {
   await page.goto("/puzzles");
   await expect(page.getByTestId("puzzle-status")).toHaveText("find the best move");
-  const board = () => page.locator("#puzzle-board-board, [data-square]").evaluateAll((els) =>
+  const board = () => page.locator("[data-square]").evaluateAll((els) =>
     els.map((e) => e.querySelector("[data-piece]")?.getAttribute("data-piece") ?? "-").join(""));
   // Pieces slide in from the starting position; wait until they settle
   let before = "";
@@ -87,12 +87,13 @@ test("openings explain the move that was played; illegal drops are ignored", asy
   await expect(page.getByTestId("opening-status")).toContainText("Qa5");
 });
 
-test("on the home page the same position cools as the rating rises", async ({ page }) => {
+test("on the home page the same position gets safer as the rating rises", async ({ page }) => {
   await page.goto("/");
-  const heat = page.getByTestId("home-heat");
-  await expect(heat).toContainText("Hot");
-  await page.getByRole("radio", { name: "1800" }).click();
-  await expect(heat).toContainText("Cool");
+  const light = page.getByTestId("home-light");
+  await expect(light).toContainText("often blunder");
+  await page.locator("#home-elo").fill("6");
+  await expect(page.getByText("Rated 1800")).toBeVisible();
+  await expect(light).toContainText("rarely blunder");
 });
 
 test("the home page game can be paused", async ({ page }) => {
@@ -100,7 +101,7 @@ test("the home page game can be paused", async ({ page }) => {
   const pause = page.getByRole("button", { name: "Pause" });
   await pause.click();
   await page.waitForTimeout(600); // let the last move finish sliding
-  const pieces = () => page.locator("#opera-board [data-square], [id^=opera] [data-square]").evaluateAll((els) =>
+  const pieces = () => page.locator("[data-board=opera] [data-square]").evaluateAll((els) =>
     els.map((e) => e.querySelector("[data-piece]")?.getAttribute("data-piece") ?? "-").join(""));
   const before = await pieces();
   expect(before.length).toBeGreaterThan(64);

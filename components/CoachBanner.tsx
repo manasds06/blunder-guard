@@ -66,15 +66,6 @@ export function CoachBanner({
           ? "accent"
           : "muted";
 
-  const edge =
-    tone === "danger"
-      ? "var(--danger)"
-      : tone === "ok"
-        ? "var(--ok)"
-        : tone === "accent"
-          ? "var(--accent)"
-          : "var(--border-strong)";
-
   const verdictColor =
     tone === "danger"
       ? "text-[var(--danger)]"
@@ -92,7 +83,6 @@ export function CoachBanner({
   return (
     <div
       className="card relative w-full overflow-hidden"
-      style={{ borderTop: `4px solid ${edge}` }}
       data-testid="coach-banner"
     >
       <div className="px-4 pb-4 pt-3.5">

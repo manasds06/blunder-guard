@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { flatBoard } from "@/lib/ui/board";
 import {
   loadSettings,
   saveSettings,
@@ -30,6 +31,7 @@ export function CoachSettings({
     llmProvider: "ollama",
   });
   const [loaded, setLoaded] = useState(false);
+  const flat = useSyncExternalStore(flatBoard.subscribe, flatBoard.get, () => false);
 
   useEffect(() => {
     void loadSettings().then((s) => {
@@ -76,13 +78,13 @@ export function CoachSettings({
         />
       </label>
       <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-        <span>Heat on the board</span>
+        <span>Flat 2D board</span>
         <input
           type="checkbox"
           className="h-3.5 w-3.5 accent-[var(--accent)]"
-          checked={settings.heat ?? true}
-          onChange={(e) => void update({ heat: e.target.checked })}
-          data-testid="heat-toggle"
+          checked={flat}
+          onChange={(e) => flatBoard.set(e.target.checked)}
+          data-testid="flat-toggle"
         />
       </label>
       <label className="flex flex-col gap-1.5">
