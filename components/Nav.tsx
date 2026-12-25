@@ -17,18 +17,16 @@ export function Nav() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-strong)] bg-[var(--panel)]">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0">
+    <header className="sticky top-0 z-40 border-b border-transparent bg-[var(--bg)]">
+      <div className={`mx-auto flex ${pathname?.startsWith("/play") ? "max-w-[86rem]" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0`}>
         <Link
           href="/"
-          className="flex items-center gap-2 font-[family-name:var(--font-display)] text-xl font-bold"
+          className="flex items-center gap-2 text-xl font-bold"
         >
-          <svg viewBox="0 0 16 24" className="h-6 w-4" aria-hidden>
-            {/* An isolated-danger buoy: two black balls over a black and red post */}
-            <circle cx="8" cy="3" r="3" fill="var(--fg)" />
-            <circle cx="8" cy="9.5" r="3" fill="var(--fg)" />
-            <path d="M6 13.5h4v3H6zM5 20h6v3H5z" fill="var(--fg)" />
-            <path d="M5.6 16.5h4.8l.6 3.5H5z" fill="var(--danger)" />
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
+            <rect width="24" height="24" rx="6" fill="#9a248f" />
+            <circle cx="14" cy="13" r="8" fill="#ea4f4d" />
+            <circle cx="14.5" cy="12.5" r="5" fill="#ffc13d" />
           </svg>
           Blunder Guard
         </Link>
@@ -39,9 +37,9 @@ export function Nav() {
               <Link
                 key={l.href}
                 href={l.href}
-                className={`rounded-[3px] px-1.5 py-1.5 text-[0.9rem] sm:text-base sm:px-2.5 sm:py-1 transition-colors ${
+                className={`rounded-md px-1.5 py-1.5 text-[0.9375rem] sm:text-base sm:px-2.5 sm:py-1 transition-colors ${
                   active
-                    ? "font-bold text-[var(--fg)] underline decoration-2 underline-offset-4"
+                    ? "font-semibold text-[var(--accent)]"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >

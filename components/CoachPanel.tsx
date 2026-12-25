@@ -1,23 +1,16 @@
 "use client";
 
+import type { Reading } from "@/hooks/useRisk";
+import { BANDS, inkOn, riskBand } from "@/lib/chess/heat";
 import type { Classification, MistakeReport } from "@/lib/coach/detector";
 
-const ICONS: Record<Classification, string> = {
-  BLUNDER: "??",
-  MISTAKE: "?",
-  INACCURACY: "?!",
-  BEST: "!",
-  OK: "·",
-  BOOK: "·",
-};
-
-const COLORS: Record<Classification, string> = {
-  BLUNDER: "text-[var(--danger)]",
-  MISTAKE: "text-[var(--danger)]",
-  INACCURACY: "text-[var(--accent)]",
-  BEST: "text-[var(--ok)]",
-  OK: "text-[var(--muted)]",
-  BOOK: "text-[var(--muted)]",
+const VERDICT: Record<Classification, string> = {
+  BLUNDER: "Blunder",
+  MISTAKE: "Mistake",
+  INACCURACY: "Inaccuracy",
+  BEST: "Best",
+  OK: "",
+  BOOK: "",
 };
 
 export type CoachFeedItem = {
@@ -30,6 +23,8 @@ export type CoachFeedItem = {
 type Props = {
   items: CoachFeedItem[];
   activePly?: number | null;
+  /** How risky each turn was, for its color */
+  readings: Reading[];
   onSelect: (ply: number) => void;
   summary?: {
     blunders: number;
@@ -46,28 +41,22 @@ type Props = {
 export function CoachPanel({
   items,
   activePly,
+  readings,
   onSelect,
   summary,
   biggestLesson,
   gameOver,
 }: Props) {
-  const flagged = items.filter(
-    (i) =>
-      i.report.classification === "BLUNDER" ||
-      i.report.classification === "MISTAKE" ||
-      i.report.classification === "INACCURACY" ||
-      i.report.classification === "BEST" ||
-      i.report.classification === "OK",
-  );
+  const heat = new Map(readings.map((r) => [r.ply, r.logit]));
 
   return (
     <div className="flex flex-col gap-3">
       {gameOver && summary && (
-        <div className="rounded-[3px] border border-[var(--border)] bg-[var(--bg)] p-3">
+        <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
           <p className="label">After the game</p>
           <p className="mt-1.5 tabular text-sm text-[var(--fg)]/80">
-            ?? {summary.blunders} · ? {summary.mistakes} · ?!{" "}
-            {summary.inaccuracies} · ! {summary.best}
+            {summary.blunders} blunders, {summary.mistakes} mistakes, {summary.inaccuracies} inaccuracies,{" "}
+            {summary.best} best moves
           </p>
           {biggestLesson && (
             <p className="mt-2 text-sm leading-relaxed" data-testid="biggest-lesson">
@@ -78,39 +67,31 @@ export function CoachPanel({
       )}
 
       <ul
-        className="max-h-72 space-y-1 overflow-y-auto"
+        className="max-h-[34rem] space-y-[3px] overflow-y-auto"
         data-testid="coach-feed"
       >
-        {flagged.length === 0 && (
+        {items.length === 0 && (
           <li className="text-sm text-[var(--muted)]">
             Your moves will be listed here. Select one to see the coach’s verdict again.
           </li>
         )}
-        {flagged.map((item) => {
-          const active = activePly === item.ply;
+        {/* Newest first, so the last verdict is always in view */}
+        {items.toReversed().map(({ ply, report, explaining }) => {
+          const logit = heat.get(ply) ?? null;
+          const band = logit === null ? null : riskBand(logit);
           return (
-            <li key={item.ply}>
+            <li key={ply}>
               <button
                 type="button"
-                className={`flex w-full items-center justify-between gap-2 rounded-[3px] px-2 py-1.5 text-left tabular text-sm transition-colors ${
-                  active
-                    ? "bg-[var(--accent-dim)] text-[var(--fg)]"
-                    : "hover:bg-[var(--hover)]"
+                className={`flex w-full items-center gap-2.5 rounded px-3 py-1.5 text-left font-semibold ${
+                  activePly === ply ? "outline-2 -outline-offset-2 outline-[var(--fg)]" : "hover:brightness-110"
                 }`}
-                onClick={() => onSelect(item.ply)}
+                style={band === null ? { background: "var(--panel-2)" } : { background: BANDS[band], color: inkOn(band) }}
+                onClick={() => onSelect(ply)}
               >
-                <span className={COLORS[item.report.classification]}>
-                  <span className="font-semibold">
-                    {ICONS[item.report.classification]}
-                  </span>{" "}
-                  <span className="text-[var(--fg)]/85">{item.report.san}</span>{" "}
-                  <span className="text-[var(--muted)]">
-                    {item.report.classification.toLowerCase()}
-                  </span>
-                </span>
-                {item.explaining && (
-                  <span className="text-[var(--muted)]">…</span>
-                )}
+                <span className="tabular w-6 text-sm opacity-75">{Math.floor(ply / 2) + 1}</span>
+                <span>{report.san}</span>
+                <span className="ml-auto text-sm">{explaining ? "…" : VERDICT[report.classification]}</span>
               </button>
             </li>
           );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import { ChartFrame } from "@/components/ChartFrame";
+import { HeatBoard } from "@/components/HeatBoard";
 import { boardTheme } from "@/lib/ui/board";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 import { PromotionPicker } from "@/components/PromotionPicker";
@@ -218,7 +218,7 @@ export function PuzzleScreen() {
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
       <div className="flex flex-col items-center gap-4">
-        <div className="grid board-width grid-cols-4 gap-px overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--border)]">
+        <div className="grid board-width grid-cols-4 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)]">
           {[
             {
               label: "rating",
@@ -232,7 +232,7 @@ export function PuzzleScreen() {
             <div key={s.label} className="bg-[var(--panel)] px-3 py-2">
               <p className="label">{s.label}</p>
               <p
-                className="mt-0.5 font-[family-name:var(--font-display)] text-lg font-medium leading-tight"
+                className="mt-0.5 text-lg font-medium leading-tight"
                 data-testid={s.testId}
               >
                 {s.value}
@@ -244,9 +244,10 @@ export function PuzzleScreen() {
           {puzzle ? `${orientation} to move` : ""}
         </p>
         <div className="board-width">
-          <ChartFrame>
+          {/* Heat would point at the answer, so it waits until you have one */}
+          <HeatBoard fen={fen} orientation={orientation} heat={phase === "solved" || phase === "failed"}>
             <Chessboard options={boardOptions} />
-          </ChartFrame>
+          </HeatBoard>
         </div>
         <p
           className={`tabular text-sm ${
@@ -310,7 +311,7 @@ export function PuzzleScreen() {
               <button
                 key={t}
                 type="button"
-                className={`rounded-[3px] border px-2 py-1 tabular text-[0.875rem] transition-colors ${
+                className={`rounded-md border px-2 py-1 tabular text-[0.875rem] transition-colors ${
                   themeFilter.includes(t)
                     ? "border-[var(--accent)]/50 bg-[var(--accent-dim)] text-[var(--accent)]"
                     : "border-[var(--border)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"

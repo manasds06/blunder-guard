@@ -1,16 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChartFrame } from "@/components/ChartFrame";
+import { HeatBoard } from "@/components/HeatBoard";
 import { boardTheme } from "@/lib/ui/board";
+import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
-import { DepthTrace } from "@/components/DepthTrace";
+import { HeatStrip } from "@/components/HeatStrip";
 import { useReadings, type Turn } from "@/hooks/useRisk";
 import { analyzeGame, clampEvalCp } from "@/lib/analysis/analyzer";
 import type { AnalysisResult } from "@/lib/analysis/types";
 import { explainMistake } from "@/lib/coach/explainer";
 import { uciToSan } from "@/lib/coach/templates";
 import { loadLastGame as loadSavedGame, loadSettings } from "@/lib/storage/local";
+
+const START_FEN = new Chess().fen();
 
 const SAMPLE_PGN = `[Event "Sample"]
 [Result "1-0"]
@@ -38,8 +41,8 @@ export function AnalyzeScreen() {
   const verdicts = Object.fromEntries(
     (result?.moves ?? []).flatMap((m) => (m.classification ? [[m.ply, m.classification]] : [])),
   );
-  // On the opponent's moves the boat waits at your last turn
-  const boatAt = turns.filter((t) => t.ply <= cursor).at(-1)?.ply ?? turns[0]?.ply;
+  // On the opponent's moves, your last turn stays selected
+  const turnAt = turns.filter((t) => t.ply <= cursor).at(-1)?.ply ?? turns[0]?.ply;
 
   async function runAnalysis(sourcePgn: string, side: "w" | "b") {
     setRunning(true);
@@ -100,7 +103,7 @@ export function AnalyzeScreen() {
     <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <div className="flex flex-col gap-4">
         <div>
-          <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl font-medium italic">
+          <h1 className="mt-1 text-4xl font-bold tracking-[-0.035em]">
             Analyze
           </h1>
         </div>
@@ -188,9 +191,9 @@ export function AnalyzeScreen() {
 
         <div className="flex flex-col items-center gap-3">
           <div className="board-width">
-          <ChartFrame>
+          <HeatBoard fen={fen === "start" ? START_FEN : fen} orientation={(result?.userColor ?? color) === "w" ? "white" : "black"}>
             <Chessboard options={boardOptions} />
-          </ChartFrame>
+          </HeatBoard>
         </div>
           {result && (
             <div className="flex items-center gap-3 tabular text-sm">
@@ -229,11 +232,11 @@ export function AnalyzeScreen() {
       <aside className="flex flex-col gap-4">
         {result && (
           <>
-            <section className="card overflow-hidden" data-testid="analyze-depth">
+            <section className="card overflow-hidden" data-testid="analyze-heat">
               <div className="px-4 pb-2 pt-3">
-                <h2 className="font-[family-name:var(--font-display)] text-2xl font-medium italic leading-tight">Your passage</h2>
+                <h2 className="text-xl font-bold leading-tight">Where it got hot</h2>
                 <p className="text-sm text-[var(--muted)]">
-                  Above the dashed line, players at your level often blunder. A cross is a mistake and a wreck is a blunder.
+                  One bar for each of your turns. Orange and yellow mark positions where players at your level often blunder.
                 </p>
                 <label className="mt-2 flex items-center gap-2 text-sm">
                   Your rating
@@ -242,7 +245,9 @@ export function AnalyzeScreen() {
                   </select>
                 </label>
               </div>
-              <DepthTrace readings={readings} verdicts={verdicts} at={boatAt} onSelect={setCursor} />
+              <div className="px-4 pb-4 pt-2">
+                <HeatStrip readings={readings} verdicts={verdicts} selected={turnAt} onSelect={setCursor} />
+              </div>
             </section>
             <div className="card p-4">
               <p className="label mb-3">top mistakes</p>
@@ -348,7 +353,7 @@ function EvalGraph({
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="board-width cursor-crosshair rounded-[3px] border border-[var(--border)] bg-[var(--panel)]"
+      className="board-width cursor-crosshair rounded-md border border-[var(--border)] bg-[var(--panel)]"
       onClick={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const x = e.clientX - rect.left;

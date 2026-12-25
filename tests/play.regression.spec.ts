@@ -116,8 +116,8 @@ test("a tricky position is announced, and the alert can be turned off", async ({
   await seedGame(page, QUIET_GAME);
   const alert = page.getByTestId("risk-alert");
   await expect(alert).toContainText("Tricky position");
-  await expect(page.getByTestId("depth-panel")).toContainText("Shallow water");
-  await expect(page.locator(".chart-frame")).toHaveAttribute("data-danger", "true");
+  await expect(page.getByTestId("turn-heat")).toContainText("It’s hot in here");
+  await expect(page.locator(".heat-board")).toHaveAttribute("data-hot", "true");
   const barHeight = () => page.getByTestId("risk-alert").evaluate((e) => e.parentElement!.parentElement!.offsetHeight);
   const withAlert = await barHeight();
   await page.getByTestId("tab-settings").click();
@@ -142,9 +142,9 @@ test("a tricky position is announced, and the alert can be turned off", async ({
 test("a safe position shows no alert, and neither does the opening", async ({ page }) => {
   await stubRisk(page, -5);
   await seedGame(page, QUIET_GAME);
-  await expect(page.getByTestId("depth-panel")).toContainText("Deep water");
+  await expect(page.getByTestId("turn-heat")).toContainText("Cool and calm");
   await expect(page.getByTestId("risk-alert")).toBeEmpty();
-  await expect(page.locator(".chart-frame")).not.toHaveAttribute("data-danger");
+  await expect(page.locator(".heat-board")).not.toHaveAttribute("data-hot");
   // Fresh page, first move, and a model that would call anything risky
   await page.unroute("**/models/blunder-trees.json");
   await stubRisk(page, 5);
@@ -157,13 +157,19 @@ test("a safe position shows no alert, and neither does the opening", async ({ pa
   await expect(page.getByTestId("risk-alert")).toBeEmpty();
 });
 
-test("the danger map rings hanging pieces and leaves the board playable", async ({ page }) => {
-  // The d6 pawn attacks the knight on e5, and the f6 knight attacks the loose e4 pawn
+/** How many different colors the heat picture has */
+const colors = (page: Page) =>
+  page.locator(".heat-board canvas").evaluate((c: HTMLCanvasElement) => {
+    const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    return new Set(new Uint32Array(data.buffer)).size;
+  });
+
+test("the board shows heat, and it can be turned off for good", async ({ page }) => {
   await seedGame(page, ["e4", "e5", "Nf3", "Nf6", "Nxe5", "d6"]);
-  await page.getByTestId("danger-map-toggle").click();
-  await expect(page.getByTestId("danger-map").locator(".border-dotted")).toHaveCount(2);
+  await expect.poll(() => colors(page)).toBeGreaterThan(4);
   await page.getByTestId("tab-settings").click();
-  await page.getByTestId("blunder-check-toggle").uncheck();
-  await tap(page, "e5", "f3");
-  await expect(moves(page)).toContainText("4.Nf3");
+  await page.getByTestId("heat-toggle").uncheck();
+  await expect.poll(() => colors(page)).toBeLessThan(3);
+  await openPlay(page);
+  await expect.poll(() => colors(page)).toBeLessThan(3);
 });

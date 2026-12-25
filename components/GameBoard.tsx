@@ -1,12 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChartFrame } from "@/components/ChartFrame";
+import { HeatBoard } from "@/components/HeatBoard";
 import { boardTheme } from "@/lib/ui/board";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 
-import { DangerMap, controlStyles } from "@/components/DangerMap";
-import { boardControl } from "@/lib/chess/control";
 import { useTapToMove } from "@/components/useTapToMove";
 
 type Props = {
@@ -17,8 +15,9 @@ type Props = {
   hintArrow: { from: string; to: string } | null;
   onMove: (from: string, to: string) => boolean;
   /** Players at this level often go wrong here */
-  danger: boolean;
-  dangerMap: boolean;
+  hot: boolean;
+  /** Show the heat of the position */
+  heat: boolean;
 };
 
 /**
@@ -32,26 +31,22 @@ export function GameBoard({
   lastMove,
   hintArrow,
   onMove,
-  danger,
-  dangerMap,
+  hot,
+  heat,
 }: Props) {
-  const control = useMemo(
-    () => (dangerMap ? boardControl(fen, orientation === "white" ? "w" : "b") : null),
-    [dangerMap, fen, orientation],
-  );
   const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: allowMoves, onMove });
 
   const squareStyles = useMemo(() => {
-    const styles: Record<string, React.CSSProperties> = control ? controlStyles(control) : {};
+    const styles: Record<string, React.CSSProperties> = {};
     if (lastMove) {
-      styles[lastMove.from] = { backgroundColor: "var(--land)" };
-      styles[lastMove.to] = { backgroundColor: "var(--land-strong)" };
+      styles[lastMove.from] = { boxShadow: "inset 0 0 0 3px rgba(255, 255, 255, 0.4)" };
+      styles[lastMove.to] = { boxShadow: "inset 0 0 0 3px rgba(255, 255, 255, 0.8)" };
     }
     for (const [square, style] of Object.entries(tapStyles)) {
       styles[square] = { ...styles[square], ...style };
     }
     return styles;
-  }, [control, lastMove, tapStyles]);
+  }, [lastMove, tapStyles]);
 
   const arrows = useMemo(() => {
     if (!hintArrow) return [];
@@ -59,7 +54,7 @@ export function GameBoard({
       {
         startSquare: hintArrow.from,
         endSquare: hintArrow.to,
-        color: "#1b5e87",
+        color: "#ffffff",
       },
     ];
   }, [hintArrow]);
@@ -87,11 +82,10 @@ export function GameBoard({
   );
 
   return (
-    <ChartFrame danger={danger}>
-      <div className="absolute inset-0" data-testid="game-board">
+    <HeatBoard fen={fen} orientation={orientation} hot={hot} heat={heat}>
+      <div className="h-full" data-testid="game-board">
         <Chessboard options={options} />
       </div>
-      {control && <DangerMap control={control} orientation={orientation} />}
-    </ChartFrame>
+    </HeatBoard>
   );
 }

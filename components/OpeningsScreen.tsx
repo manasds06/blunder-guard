@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Chess } from "chess.js";
-import { ChartFrame } from "@/components/ChartFrame";
+import { HeatBoard } from "@/components/HeatBoard";
 import { boardTheme } from "@/lib/ui/board";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 import { useTapToMove } from "@/components/useTapToMove";
@@ -99,17 +99,17 @@ export function OpeningsScreen() {
   );
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
       <div className="flex flex-col items-center gap-4">
         <div className="board-width">
-          <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl font-medium italic">
+          <h1 className="mt-1 text-4xl font-bold tracking-[-0.035em]">
             Opening trainer
           </h1>
         </div>
         <div className="board-width">
-          <ChartFrame>
+          <HeatBoard fen={fen} orientation={line.side}>
             <Chessboard options={options} />
-          </ChartFrame>
+          </HeatBoard>
         </div>
         <p
           className="tabular text-sm text-[var(--fg)]/80"
@@ -129,12 +129,12 @@ export function OpeningsScreen() {
         )}
       </div>
       <aside className="flex flex-col gap-1.5">
-        <p className="label mb-1.5">lines</p>
+        <p className="label mb-1.5">Lines</p>
         {REPERTOIRE.map((l) => (
           <button
             key={l.id}
             type="button"
-            className={`rounded-[3px] border px-3 py-2.5 text-left transition-colors ${
+            className={`rounded-md border px-3 py-2.5 text-left transition-colors ${
               line.id === l.id
                 ? "border-[var(--accent)]/50 bg-[var(--accent-dim)]"
                 : "border-[var(--border)] bg-[var(--panel)] hover:border-[var(--border-strong)]"

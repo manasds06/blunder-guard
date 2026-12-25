@@ -1,28 +1,24 @@
 @import "tailwindcss";
 
 /*
-  Design system: a nautical chart.
-  White is deep water, blue is shallow, buff is land, green is theirs.
-  Magenta belongs to hazards alone, as on real charts: never use it for
-  buttons, links or decoration.
+  Design system: heat.
+  Violet is quiet, yellow is hot; the nine steps live in lib/chess/heat.ts.
+  The page stays dark and plain so that the heat is the only bright thing.
 */
 :root {
-  --bg: #dbebf2;
-  --panel: #fbfdfe;
-  --panel-2: #eaf3f7;
-  --shoal: #b9d9e7;
-  --land: #f1dfa3;
-  --land-strong: #e3c567;
-  --drying: #a9c79b;
-  --border: #b7cedb;
-  --border-strong: #7f9fb2;
-  --fg: #10243b;
-  --muted: #45607a;
-  --accent: #1b5e87;
-  --accent-dim: #d3e6f0;
-  --hover: rgba(16, 36, 59, 0.07);
-  --danger: #a80f63;
-  --ok: #286a4a;
+  color-scheme: dark;
+  --bg: #130d3a;
+  --panel: #1c1450;
+  --panel-2: #271c63;
+  --border: #33287a;
+  --border-strong: #4d409c;
+  --fg: #ffffff;
+  --muted: #bcb5e6;
+  --accent: #ffc13d;
+  --accent-dim: #33246b;
+  --hover: rgba(255, 255, 255, 0.08);
+  --danger: #ff8d7c;
+  --ok: #7ce0b3;
   --background: var(--bg);
   --foreground: var(--fg);
 }
@@ -31,12 +27,6 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
-}
-
-/* Alegreya Sans is drawn small; this brings it up to a comfortable size */
-html {
-  font-size: 112.5%;
 }
 
 body {
@@ -46,13 +36,15 @@ body {
 }
 
 ::selection {
-  background: var(--fg);
-  color: var(--panel);
+  background: var(--accent);
+  color: var(--bg);
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 button {
@@ -83,75 +75,78 @@ p.label::first-letter,
 }
 
 .card {
-  border: 1px solid var(--border-strong);
   background: var(--panel);
-  border-radius: 3px;
+  border-radius: 10px;
 }
 
 /* As large as the window allows, so the board and both bars stay in view */
 .board-width {
-  width: min(100%, clamp(18rem, calc(100svh - 15rem), 40rem));
+  width: min(100%, clamp(18rem, calc(100svh - 16.75rem), 44rem));
 }
 
-/* Eight marks a side, one per square, between two thin lines */
-.chart-frame {
-  --mark: var(--fg);
-  --w: 9px;
-  --marks: var(--mark) 0 6.25%, var(--panel) 6.25% 12.5%;
+/* What to know, the board, the game so far: three columns, then two, then one */
+.play-grid {
+  display: grid;
+  gap: 1.25rem 2rem;
+  grid-template: "board" "say" "side" / minmax(0, 1fr);
+}
+@media (min-width: 60rem) {
+  .play-grid {
+    grid-template: "board say" auto "board side" 1fr / minmax(0, 1fr) 19rem;
+  }
+}
+@media (min-width: 80rem) {
+  .play-grid {
+    grid-template: "say board side" / 16rem minmax(0, 1fr) 18rem;
+  }
+}
+
+.heat-board {
+  position: relative;
   width: 100%;
-  padding: var(--w);
-  border: 1px solid var(--mark);
-  background:
-    repeating-linear-gradient(90deg, var(--marks)) center top 2px / calc(100% - 2 * var(--w)) 4px no-repeat,
-    repeating-linear-gradient(90deg, var(--marks)) center bottom 2px / calc(100% - 2 * var(--w)) 4px no-repeat,
-    repeating-linear-gradient(0deg, var(--marks)) left 2px center / 4px calc(100% - 2 * var(--w)) no-repeat,
-    repeating-linear-gradient(0deg, var(--marks)) right 2px center / 4px calc(100% - 2 * var(--w)) no-repeat,
-    var(--panel);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
 }
-.chart-frame > div {
-  outline: 1px solid var(--mark);
+.heat-board[data-hot] {
+  box-shadow: 0 0 0 4px var(--accent);
 }
-.chart-frame[data-danger] {
-  --mark: var(--danger);
-  box-shadow: 0 0 0 3px var(--danger);
+/* A light edge keeps black pieces clear on violet, a dark one keeps white pieces clear on yellow */
+.heat-board [data-piece^="b"] svg {
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px rgba(255, 255, 255, 0.7));
+}
+.heat-board [data-piece^="w"] svg {
+  filter: drop-shadow(0 1px 1.5px rgba(10, 4, 40, 0.6));
 }
 
-.boat {
-  transition: transform 500ms ease-in-out;
-}
-
-.boat-slot {
-  transition: left 500ms ease-in-out;
-}
-
+@layer components {
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 8px;
   font-size: 0.9375rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
   padding: 0.45rem 0.75rem;
 }
 .btn-primary {
-  background: var(--fg);
-  color: var(--panel);
+  background: var(--accent);
+  color: var(--bg);
 }
 .btn-primary:hover {
-  background: var(--accent);
+  background: #ffd57d;
 }
 .btn-ghost,
 .btn-accent {
-  border-color: var(--border-strong);
   color: var(--fg);
-  background: var(--panel);
+  background: var(--panel-2);
 }
 .btn-ghost:hover,
 .btn-accent:hover {
-  border-color: var(--fg);
+  background: var(--border-strong);
 }
 .btn[aria-pressed="true"] {
   background: var(--fg);
@@ -165,7 +160,7 @@ p.label::first-letter,
 .field {
   border: 1px solid var(--border-strong);
   background: var(--panel);
-  border-radius: 3px;
+  border-radius: 8px;
   padding: 0.4rem 0.6rem;
   font-size: 0.9375rem;
   color: var(--fg);
@@ -175,8 +170,6 @@ p.label::first-letter,
   border-color: var(--fg);
 }
 
-input[type="range"] {
-  accent-color: var(--fg);
 }
 
 @media (prefers-reduced-motion: reduce) {

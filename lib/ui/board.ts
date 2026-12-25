@@ -1,9 +1,9 @@
-/** One board look for every page: chart white for deep water, shoal blue for shallow. */
+/** One board look for every page: clear squares, so the heat behind them shows through. */
 export const boardTheme = {
-  lightSquareStyle: { backgroundColor: "#f3f9fb" },
-  darkSquareStyle: { backgroundColor: "#a3cbdd" },
-  lightSquareNotationStyle: { color: "#3d5a70", fontSize: "11px" },
-  darkSquareNotationStyle: { color: "#1f3d54", fontSize: "11px" },
-  dropSquareStyle: { boxShadow: "inset 0 0 0 3px #10243b" },
+  lightSquareStyle: { backgroundColor: "rgba(255, 255, 255, 0.05)" },
+  darkSquareStyle: { backgroundColor: "rgba(84, 8, 72, 0.26)" },
+  lightSquareNotationStyle: { color: "rgba(255, 255, 255, 0.75)", fontSize: "11px" },
+  darkSquareNotationStyle: { color: "rgba(255, 255, 255, 0.75)", fontSize: "11px" },
+  dropSquareStyle: { boxShadow: "inset 0 0 0 3px #ffffff" },
   boardStyle: { width: "100%" },
 };

@@ -49,7 +49,7 @@ export function BotSetup({
       <div className="flex flex-col gap-1.5">
         <span className="label">opponent</span>
         <div
-          className="grid grid-cols-2 overflow-hidden rounded-[3px] border border-[var(--border)]"
+          className="grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border)]"
           role="radiogroup"
           aria-label="opponent style"
           data-testid="bot-style"
@@ -94,7 +94,7 @@ export function BotSetup({
         <div className="flex flex-col gap-1.5">
           <span className="label">you play</span>
           <div
-            className="grid grid-cols-2 overflow-hidden rounded-[3px] border border-[var(--border)]"
+            className="grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border)]"
             role="radiogroup"
             data-testid="player-color"
           >
@@ -126,7 +126,7 @@ export function BotSetup({
               key={p.id}
               type="button"
               onClick={() => onSelectPersonality(p)}
-              className={`flex items-center gap-3 rounded-[3px] border p-2 text-left transition-colors ${
+              className={`flex items-center gap-3 rounded-md border p-2 text-left transition-colors ${
                 personalityId === p.id
                   ? "border-[var(--accent)]/50 bg-[var(--accent-dim)]"
                   : "border-transparent hover:bg-[var(--hover)]"
@@ -134,8 +134,8 @@ export function BotSetup({
               data-testid={`persona-${p.id}`}
             >
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] tabular text-sm font-semibold text-[var(--bg)]"
-                style={{ background: `hsl(${p.hue} 42% 32%)` }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md tabular text-sm font-semibold text-white"
+                style={{ background: `hsl(${p.hue} 60% 45%)` }}
                 aria-hidden
               >
                 {p.name.slice(0, 1)}
