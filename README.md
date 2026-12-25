@@ -112,9 +112,10 @@ If Ollama is down, Explain falls back to built-in templates.
 | `python make_chart.py ...` | Draw the README chart |
 | `python match.py --pairs app@400:sf@1320 --games 30` | Elo harness: play bots against each other, rate them with 95% intervals |
 | `python calibrate_bots.py` | Tune the 400–1200 bots to err as much as real players |
+| `python train_blunder.py trees` / `net` / `compare` | Train and compare the [blunder-risk models](./docs/BLUNDER_RISK.md) |
 | `python mine_puzzles.py` | Mine tactics puzzles from local games, checked by Stockfish |
 | `python pilot_blunder_residual.py` | Pilot: can we predict a blunder before it happens? |
-| `pytest` | 44 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
+| `pytest` | 50 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
 
 ## Docs
 

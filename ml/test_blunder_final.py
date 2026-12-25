@@ -12,7 +12,7 @@ import json
 
 import numpy as np
 
-from bgml.blunder import FACTS, ML, calibration, load
+from bgml.blunder import FACTS, ML, auroc, calibration, load
 from bgml.boost import sigmoid
 from train_blunder import RUNS, build_net, load_trees, predict, scaled_facts, table
 
@@ -21,7 +21,7 @@ def score(d: dict, seeds: list[int]) -> dict[str, np.ndarray]:
     import torch
 
     dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-    out = {"facts": load_trees("facts.json").logit(d["feats"][:, : len(FACTS)]), "trees": load_trees("trees.json").logit(d["feats"])}
+    out = {"facts": load_trees(RUNS / "facts.json").logit(d["feats"][:, : len(FACTS)]), "trees": load_trees(ML / "models/blunder-trees.json").logit(d["feats"])}
     nets = []
     for s in seeds:
         m = build_net().to(dev)
@@ -46,5 +46,12 @@ if __name__ == "__main__":
     out = table(y, d["game"], models, "trees")
     for k, z in models.items():
         print(f"\ncalibration, {k}: " + ", ".join(f"{p:.1%}→{o:.1%}" for p, o, _ in calibration(y, sigmoid(z))))
+    print("\nby rating, trees: | rating | predicted | happened | AUROC |")
+    p = sigmoid(models["trees"])
+    out["trees"]["by_rating"] = {}
+    for lo in range(600, 2000, 200):
+        i = (d["elo"] >= lo) & (d["elo"] < lo + 200)
+        out["trees"]["by_rating"][lo] = [float(p[i].mean()), float(y[i].mean()), auroc(y[i], p[i]), int(i.sum())]
+        print(f"| {lo} | {p[i].mean():.1%} | {y[i].mean():.1%} | {auroc(y[i], p[i]):.3f} |")
     (ML / f"results/blunder-final-{a.month}.json").write_text(json.dumps(
         {"positions": len(y), "games": len(np.unique(d["game"])), "blunder_rate": float(y.mean()), "models": out}, indent=1) + "\n")

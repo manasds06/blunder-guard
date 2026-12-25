@@ -160,3 +160,14 @@ A: Its move choice is a formula: every legal move has a known probability. Multi
 
 **Q: What did the metric miss?**
 A: The first tuned bots matched people on average loss but drifted in won games, because win probability barely changes above 99%. Only playing full games showed it. One metric is never the whole picture.
+
+## Blunder risk: when the simple model wins
+
+**Q: Why did the network's advantage shrink from 0.026 to 0.009?**
+A: The baseline got better, not the network worse. The pilot compared it with five kinds of simple facts. Adding 18 chess features (hanging pieces, checks, king danger) to boosted trees closed most of the gap. A gain is only as meaningful as the baseline it beats.
+
+**Q: The network was better in every seed. Why not ship it?**
+A: The bar of 0.01 was fixed before the results. Moving it afterwards would make the rule worthless. The network also costs a second model download and a harder explanation, for a gain nobody would notice.
+
+**Q: What are out-of-fold predictions for?**
+A: The network corrects the trees. On games the trees trained on, they look better than they really are, so the network would learn to trust them too much. Each game's tree prediction therefore comes from trees that never saw that game.

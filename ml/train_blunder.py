@@ -21,6 +21,7 @@ import argparse
 import json
 import time
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 
@@ -79,8 +80,8 @@ def save_trees(m: Boost, name: str, features: list[str]) -> None:
     }))
 
 
-def load_trees(name: str) -> Boost:
-    j = json.loads((RUNS / name).read_text())
+def load_trees(path: Path) -> Boost:
+    j = json.loads(path.read_text())
     m = Boost(depth=j["depth"])
     m.base, m.edges = j["base"], [np.array(e) for e in j["edges"]]
     m.trees = [(np.array(f), np.array(c), np.array(v)) for f, c, v in j["trees"]]

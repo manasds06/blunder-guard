@@ -1,6 +1,6 @@
 # What ML to build next
 
-Written 2026-12-24. **Recommendation: a blunder-risk model**, which predicts how likely a player of your rating is to blunder in the position in front of you. Waiting for the owner's yes.
+Written 2026-12-24. **Recommendation: a blunder-risk model**, which predicts how likely a player of your rating is to blunder in the position in front of you. Approved the same day; progress is in [BLUNDER_RISK.md](./BLUNDER_RISK.md).
 
 ## What was measured first
 
