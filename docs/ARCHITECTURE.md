@@ -128,11 +128,13 @@ FEN → human-encoding.ts (17 planes) → human-bot-worker.js (ONNX) → 4096 lo
 
 `useRisk` runs on the player's turn: one 100,000-node search, 33 features (`lib/coach/risk.ts`), then boosted trees loaded from `public/models/blunder-trees.json`. The features mirror `ml/bgml/blunder.py`; `risk.test.ts` compares both on 80 real positions. See [BLUNDER_RISK.md](./BLUNDER_RISK.md).
 
-## Design: heat
+## Design: light
 
-The app shows trouble before it happens, the way a thermal camera shows heat. The nine colors run from quiet violet to hot yellow (`lib/chess/heat.ts`) and are the only bright thing on a plain dark page.
+The app shows trouble before it happens, as time of day. The board is a real 3D scene, and when your turn is risky the sun goes down: the shadows stretch and the page warms with it.
 
-- **Board heat** (`HeatBoard`) shows where the two sides clash: squares both attack, and pieces that can be taken. It counts attackers only, with no engine and no advice. It flows from one position to the next, and can be turned off in settings.
-- **Turn heat** (`TurnHeat`, `HeatStrip`, the coach's move list) is the blunder-risk model. The top three colors begin exactly at the alert level. It is a color and a word, never a number, because the model ranks well but its percentages run low.
-- **Puzzles** stay plain until you answer, because the heat would point at the solution.
-- **Type:** Onest throughout.
+- **The board** (`lib/board3d`) is drawn with plain WebGL2, with no 3D library and no model files. The pieces are built in code (`geometry.ts`). Soft shadows come from averaging 144 pictures, each with the sun in a slightly different place, after which drawing stops until something changes (`scene.ts`). The page is the ground the board stands on, so its shadow falls across the page.
+- **The squares** are 64 real buttons laid over the picture by the same camera (`camera.ts`, `Board.tsx`), so mouse, touch, keyboard, screen readers and tests all use ordinary page elements.
+- **The sun** follows the blunder-risk model (`lib/coach/light.ts`). It drops sharply exactly at the alert level. It is never a number, because the model ranks well but its percentages run low. `TurnLight` says the same thing in words. The coach's move list and `ShadowStrip` show each turn as a shadow: the longer, the riskier.
+- **Puzzles** stay in morning light, because a setting sun would hint at the answer.
+- **Fallback:** without WebGL2, or with "Flat 2D board" in the settings, `FlatBoard` draws a normal board.
+- **Type:** Instrument Sans throughout.

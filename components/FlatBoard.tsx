@@ -30,7 +30,7 @@ export function FlatBoard({ id, fen, orientation = "white", movable = false, onM
     };
   }, [id, fen, orientation, movable, onMove, lastMove, arrow, tapStyles, onSquareClick]);
   return (
-    <div className="w-full" data-board={id} data-flat>
+    <div className="mx-auto w-full max-w-[max(18rem,calc(100svh-14.5rem))]" data-board={id} data-flat>
       <Chessboard options={options} />
     </div>
   );
