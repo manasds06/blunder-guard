@@ -1,15 +1,10 @@
 /**
  * Simplified Leitner spaced repetition.
- * Intervals: 1 → 3 → 7 days. Fail resets to 1 day.
+ * Intervals: 1 → 3 → 7 days. A miss resets to 1 day; the rules are nextReview().
  * See also SM-2 for a more graded alternative.
  */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-
-const INTERVALS_MS = [
-  1 * 24 * 60 * 60 * 1000,
-  3 * 24 * 60 * 60 * 1000,
-  7 * 24 * 60 * 60 * 1000,
-];
+import { nextReview } from "./progress";
 
 type SrsItem = {
   id: string;
@@ -48,26 +43,17 @@ export async function scheduleReview(
 ): Promise<void> {
   const database = await db();
   const existing = await database.get("srsQueue", id);
-  let intervalIndex = existing?.intervalIndex ?? 0;
-  if (!solved) {
-    intervalIndex = 0;
-  } else {
-    intervalIndex = Math.min(intervalIndex + 1, INTERVALS_MS.length - 1);
-    if (!existing) intervalIndex = 0;
+  const next = nextReview(existing, solved, Date.now());
+  if (!next) {
+    await database.delete("srsQueue", id);
+    return;
   }
-  const dueAt = Date.now() + INTERVALS_MS[intervalIndex]!;
-  await database.put("srsQueue", {
-    id,
-    kind,
-    intervalIndex,
-    dueAt,
-    updatedAt: Date.now(),
-  });
+  await database.put("srsQueue", { id, kind, ...next, updatedAt: Date.now() });
 }
 
 export async function getDueReviews(
   kind: "puzzle" | "opening",
-  limit = 5,
+  limit = 50,
 ): Promise<string[]> {
   const database = await db();
   const all = await database.getAllFromIndex("srsQueue", "by-due");

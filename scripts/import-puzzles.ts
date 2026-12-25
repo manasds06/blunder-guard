@@ -5,6 +5,9 @@
  * Decompress to lichess_db_puzzle.csv, then:
  *   npx tsx scripts/import-puzzles.ts path/to/lichess_db_puzzle.csv
  *
+ * Rows are stored exactly as Lichess publishes them (opponent's setup move
+ * first); /api/puzzles converts them with fromLichess().
+ *
  * Why stream: the CSV is millions of rows — loading it all would OOM.
  * Stratified sampling: equal counts per 200-Elo bucket so every level has coverage.
  */

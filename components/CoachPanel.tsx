@@ -37,6 +37,8 @@ type Props = {
     inaccuracies: number;
     best: number;
   };
+  /** The worst mistake of a finished game, explained */
+  biggestLesson?: string;
   gameOver: boolean;
 };
 
@@ -46,6 +48,7 @@ export function CoachPanel({
   activePly,
   onSelect,
   summary,
+  biggestLesson,
   gameOver,
 }: Props) {
   const flagged = items.filter(
@@ -66,6 +69,11 @@ export function CoachPanel({
             ?? {summary.blunders} · ? {summary.mistakes} · ?!{" "}
             {summary.inaccuracies} · ! {summary.best}
           </p>
+          {biggestLesson && (
+            <p className="mt-2 text-sm leading-relaxed" data-testid="biggest-lesson">
+              <span className="text-[var(--accent)]">Biggest lesson:</span> {biggestLesson}
+            </p>
+          )}
         </div>
       )}
 

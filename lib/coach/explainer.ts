@@ -36,13 +36,10 @@ export async function explainMistake(
   if (cached) return { text: cached, source: "cache" };
 
   if (sessionLlmCalls >= MAX_LLM_PER_SESSION) {
-    const text = templateExplanation(report);
-    await setCachedExplanation(key, text);
-    return { text, source: "template" };
+    return { text: templateExplanation(report), source: "template" };
   }
 
   try {
-    sessionLlmCalls += 1;
     const res = await fetch("/api/coach", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -63,6 +60,10 @@ export async function explainMistake(
       const text = templateExplanation(report);
       return { text, source: "template" };
     }
+    // Templates are free to rebuild. Caching one would keep showing it after
+    // the LLM comes back, and it must not use up the LLM budget.
+    if (data.source === "template") return { text: data.text, source: "template" };
+    if (data.source === "llm") sessionLlmCalls += 1;
     await setCachedExplanation(key, data.text);
     return {
       text: data.text,

@@ -3,7 +3,8 @@
  * Prefers Prisma/Supabase when DATABASE_URL is set; else local bank.
  */
 import { NextResponse } from "next/server";
-import { LOCAL_PUZZLES, CURATED_THEMES } from "@/lib/puzzles/bank";
+import { LOCAL_PUZZLES, CURATED_THEMES, type PuzzleRecord } from "@/lib/puzzles/bank";
+import { fromLichess } from "@/lib/puzzles/progress";
 
 export const runtime = "nodejs";
 
@@ -28,21 +29,18 @@ export async function GET(req: Request) {
       });
       await prisma.$disconnect();
       if (rows.length > 0) {
-        puzzles = rows.map((r: {
-          id: string;
-          fen: string;
-          moves: string;
-          rating: number;
-          themes: string[];
-          popularity: number;
-        }) => ({
-          id: r.id,
-          fen: r.fen,
-          moves: r.moves,
-          rating: r.rating,
-          themes: r.themes,
-          popularity: r.popularity,
-        }));
+        puzzles = rows
+          .map((r: PuzzleRecord) =>
+            fromLichess({
+              id: r.id,
+              fen: r.fen,
+              moves: r.moves,
+              rating: r.rating,
+              themes: r.themes,
+              popularity: r.popularity,
+            }),
+          )
+          .filter((p: PuzzleRecord | null): p is PuzzleRecord => p !== null);
       }
     } catch (e) {
       console.warn("Prisma puzzle fetch failed, using local bank", e);

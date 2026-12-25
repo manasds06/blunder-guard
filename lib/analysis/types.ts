@@ -24,5 +24,7 @@ export type AnalysisResult = {
   keyLesson?: string;
   /** 0–100 rough accuracy from average swing on user moves */
   accuracy: number;
-  pgn: string;
+  userColor: "w" | "b";
+  /** Set when only part of the pasted text was analyzed */
+  warning?: string;
 };

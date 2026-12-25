@@ -80,6 +80,37 @@ export function moverPerspectiveCp(
   return prevMoverWasWhite ? whiteCp : -whiteCp;
 }
 
+/**
+ * How much a move cost the mover, in centipawns (negative = lost ground).
+ *
+ * Evals are capped at ±10 pawns first. Beyond that the game is decided, so
+ * +15 → +12 is not a blunder, and a missed mate that keeps a queen's
+ * advantage doesn't read as "99 pawns". Walking into a forced mate always
+ * counts as a blunder, however bad the position already was.
+ */
+export const DECIDED_CP = 1000;
+
+export function moveSwing(
+  evalBefore: Evaluation,
+  fenBefore: string,
+  evalAfter: Evaluation,
+  fenAfter: string,
+): number {
+  const cap = (cp: number) => Math.max(-DECIDED_CP, Math.min(DECIDED_CP, cp));
+  const before = moverPerspectiveCp(evalBefore, fenBefore, true);
+  const after = moverPerspectiveCp(evalAfter, fenAfter, false);
+  const swing = cap(after) - cap(before);
+  const walkedIntoMate =
+    isMatedSoon(evalAfter, "opponent") && !isMatedSoon(evalBefore, "mover");
+  return walkedIntoMate ? Math.min(swing, -300) : swing;
+}
+
+/** Is the mover getting mated? Scores are from the side to move's view. */
+function isMatedSoon(ev: Evaluation, toMove: "mover" | "opponent"): boolean {
+  if (ev.mate == null) return false;
+  return toMove === "mover" ? ev.mate <= 0 : ev.mate > 0;
+}
+
 export function classifySwing(swingCp: number, playedBest: boolean): Classification {
   if (playedBest) return "BEST";
   if (swingCp <= -200) return "BLUNDER";
@@ -120,20 +151,17 @@ function detectThemes(
     (m) => m.from + m.to + (m.promotion ?? "") === playedUci,
   );
   if (played) {
-    // After our move, can opponent capture on the destination for free-ish?
-    after.load(fenAfter);
-    const oppCaptures = after.moves({ verbose: true }).filter(
+    // Can the opponent take the moved piece at a profit?
+    const captures = after.moves({ verbose: true }).filter(
       (m) => m.to === played.to && m.captured,
     );
-    if (oppCaptures.length > 0) {
-      // Check if destination is defended
-      const defenders = countAttackers(after, played.to, played.color);
-      const attackers = countAttackers(
-        after,
-        played.to,
-        played.color === "w" ? "b" : "w",
-      );
-      if (attackers > defenders) return "hung_piece";
+    if (captures.length > 0) {
+      const defenders = after.attackers(played.to, played.color).length;
+      const cheapest = Math.min(...captures.map((m) => PIECE_VALUE[m.piece]));
+      const value = PIECE_VALUE[played.promotion ?? played.piece];
+      if (defenders === 0 || cheapest < value || captures.length > defenders) {
+        return "hung_piece";
+      }
     }
   }
 
@@ -157,15 +185,7 @@ function detectThemes(
   return "none";
 }
 
-function countAttackers(chess: Chess, square: string, byColor: "w" | "b"): number {
-  // Generate all moves for `byColor` and count those targeting square.
-  // Temporarily set turn if needed.
-  const fen = chess.fen();
-  const parts = fen.split(" ");
-  parts[1] = byColor;
-  const tmp = new Chess(parts.join(" "));
-  return tmp.moves({ verbose: true }).filter((m) => m.to === square).length;
-}
+const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 } as const;
 
 function isBackRankDanger(chess: Chess, kingColor: "w" | "b"): boolean {
   const board = chess.board();
@@ -210,9 +230,7 @@ export async function analyzeUserMove(
     provider.evaluate(fenAfter, { depth }),
   ]);
 
-  const beforeCp = moverPerspectiveCp(evalBefore, fenBefore, true);
-  const afterCp = moverPerspectiveCp(evalAfter, fenAfter, false);
-  const swingCp = afterCp - beforeCp;
+  const swingCp = moveSwing(evalBefore, fenBefore, evalAfter, fenAfter);
 
   const bestUci = evalBefore.bestLine[0] ?? "";
   const playedBest = bestUci === playedUci;
@@ -271,9 +289,7 @@ export async function quickBlunderCheck(
     provider.evaluate(fenAfter, { depth: 8, movetime: 150 }),
   ]);
 
-  const beforeCp = moverPerspectiveCp(evalBefore, fenBefore, true);
-  const afterCp = moverPerspectiveCp(evalAfter, fenAfter, false);
-  const swingCp = afterCp - beforeCp;
+  const swingCp = moveSwing(evalBefore, fenBefore, evalAfter, fenAfter);
   // ≥ 3 pawns = 300cp
   return { warn: swingCp <= -300, swingCp };
 }

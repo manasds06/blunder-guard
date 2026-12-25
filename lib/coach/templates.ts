@@ -65,7 +65,7 @@ export function inventedMoves(text: string, report: MistakeReport): string[] {
  * Bump when explanation text changes (templates, prompt, guard), so cached
  * explanations written by older code are never shown again.
  */
-export const EXPLANATION_VERSION = "v2";
+export const EXPLANATION_VERSION = "v3";
 
 function moverIsWhite(fen: string): boolean {
   return fen.split(" ")[1] !== "b";
@@ -97,6 +97,12 @@ export function templateExplanation(report: MistakeReport): string {
   const best = uciToSan(report.fenBefore, report.bestMove) ?? "the engine's move";
   const luft = moverIsWhite(report.fenBefore) ? "h3" : "h6";
   const swing = (Math.abs(report.swingCp) / 100).toFixed(1);
+
+  // Being mated is not "about 3 pawns": say what actually happens.
+  const mate = report.evalAfter.mate;
+  if (mate != null && mate > 0 && report.theme !== "back_rank" && report.classification === "BLUNDER") {
+    return `${report.san} lets your opponent force checkmate${mate === 1 ? " next move" : ` in ${mate}`}. Blunder Check question 3: is my king safe? ${best} was the move to find.`;
+  }
 
   switch (report.theme) {
     case "hung_piece":

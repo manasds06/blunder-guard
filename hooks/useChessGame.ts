@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { getBotLevel } from "@/lib/engine/botLevels";
 import { OnnxBotProvider } from "@/lib/engine/onnx-bot";
@@ -16,12 +16,8 @@ import {
   type Personality,
 } from "@/lib/engine/personalities";
 import type { EngineProvider } from "@/lib/engine/provider";
-import {
-  clearCurrentGame,
-  loadCurrentGame,
-  saveCurrentGame,
-} from "@/lib/storage/local";
-import { recordGameStat } from "@/lib/stats/aggregate";
+import type { PromotionPiece } from "@/lib/chess/moves";
+import { loadCurrentGame, saveCurrentGame } from "@/lib/storage/local";
 
 export type PlayerColor = "w" | "b";
 
@@ -54,6 +50,11 @@ function detectStatus(chess: Chess, resigned = false): GameStatus {
   return "playing";
 }
 
+const newGameId = () => `game-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+/** Give up on the bot after this many failures in a row, instead of looping. */
+const MAX_BOT_FAILURES = 3;
+
 export function useChessGame(opts: UseChessGameOptions = {}) {
   const [fen, setFen] = useState(() => new Chess().fen());
   const [history, setHistory] = useState<string[]>([]);
@@ -84,8 +85,19 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
   const [engineReady, setEngineReady] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
+  const [gameId, setGameId] = useState(newGameId);
+  const [botError, setBotError] = useState(false);
+
   const chessRef = useRef(new Chess());
-  const botBusy = useRef(false);
+  /**
+   * Bumped by new game, takeback and resign. A bot search or hint started
+   * before the bump belongs to a position that no longer exists, so its
+   * result is dropped.
+   */
+  const epoch = useRef(0);
+  /** Epoch the bot is currently thinking in, or null */
+  const thinkingIn = useRef<number | null>(null);
+  const botFailures = useRef(0);
   const onnxRef = useRef<OnnxBotProvider | null>(null);
 
   // Init engine once
@@ -104,8 +116,16 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const saved = await loadCurrentGame();
+      // Storage can be blocked (private windows); play on without saving
+      const saved = await loadCurrentGame().catch(() => undefined);
       if (cancelled) return;
+      if (saved) {
+        // Keep the opponent across refreshes, even after a finished game
+        setPlayerColor(saved.playerColor);
+        setBotElo(saved.botElo);
+        setBotStyle(saved.botStyle ?? "stockfish");
+        setPersonalityId(saved.personalityId ?? null);
+      }
       if (saved && saved.history.length > 0 && !saved.result) {
         const chess = new Chess();
         for (const san of saved.history) {
@@ -117,9 +137,8 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
         }
         chessRef.current = chess;
         setFen(chess.fen());
-        setHistory(saved.history);
-        setPlayerColor(saved.playerColor);
-        setBotElo(saved.botElo);
+        setHistory(chess.history());
+        if (saved.gameId) setGameId(saved.gameId);
         setHintsUsed(saved.hintsUsed);
         setStatus(detectStatus(chess));
         const hist = chess.history({ verbose: true });
@@ -144,17 +163,20 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
       playerColor,
       botElo,
       hintsUsed,
+      gameId,
+      botStyle,
+      personalityId,
       result:
         status === "playing" || status === "thinking" || status === "idle"
           ? undefined
           : status,
     });
-  }, [playerColor, botElo, hintsUsed, status]);
+  }, [playerColor, botElo, hintsUsed, status, gameId, botStyle, personalityId]);
 
   useEffect(() => {
     if (!hydrated) return;
     if (status === "idle") return;
-    void persist();
+    persist().catch((e) => console.warn("Game not saved", e));
   }, [fen, history, status, hydrated, persist]);
 
   const syncFromChess = useCallback(
@@ -170,12 +192,13 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
   );
 
   const playBotMove = useCallback(async () => {
-    if (botBusy.current) return;
+    const startedIn = epoch.current;
+    if (thinkingIn.current === startedIn) return;
     const chess = chessRef.current;
     if (chess.isGameOver()) return;
     if (chess.turn() === playerColor) return;
 
-    botBusy.current = true;
+    thinkingIn.current = startedIn;
     setStatus("thinking");
     try {
       const stockfish = getPlayEngine();
@@ -209,6 +232,8 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
             multipv: level.pickFromTop > 1 ? level.pickFromTop : 1,
           });
 
+      if (epoch.current !== startedIn) return;
+
       // Validate with chess.js — never trust raw UCI blindly
       const from = move.uci.slice(0, 2) as Square;
       const to = move.uci.slice(2, 4) as Square;
@@ -219,32 +244,36 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
         promotion: promotion as "q" | "r" | "b" | "n" | undefined,
       });
       if (!result) throw new Error(`Illegal bot move: ${move.uci}`);
+      botFailures.current = 0;
       setLastMove({ from: result.from, to: result.to });
       syncFromChess();
     } catch (e) {
+      if (epoch.current !== startedIn) return;
       console.error("Bot move failed", e);
+      botFailures.current += 1;
+      if (botFailures.current >= MAX_BOT_FAILURES) setBotError(true);
       setStatus("playing");
     } finally {
-      botBusy.current = false;
+      if (thinkingIn.current === startedIn) thinkingIn.current = null;
     }
   }, [botElo, botStyle, engineReady, personalityId, playerColor, syncFromChess]);
 
   // Bot to move after player move / new game as black
   useEffect(() => {
     if (!hydrated || !engineReady) return;
-    if (status !== "playing") return;
+    if (status !== "playing" || botError) return;
     const chess = chessRef.current;
     if (chess.isGameOver()) return;
     if (chess.turn() !== playerColor) {
       void playBotMove();
     }
-  }, [fen, status, hydrated, engineReady, playerColor, playBotMove]);
+  }, [fen, status, gameId, botError, hydrated, engineReady, playerColor, playBotMove]);
 
   const makeMove = useCallback(
     (
       from: string,
       to: string,
-      promotion: "q" | "r" | "b" | "n" = "q",
+      promotion: PromotionPiece = "q",
     ): boolean => {
       if (viewIndex !== null) return false;
       setCoachReview(null);
@@ -270,12 +299,21 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     [playerColor, status, syncFromChess, viewIndex],
   );
 
+  /** Drop whatever the engine is working on for the position being left. */
+  const abandonThinking = useCallback(() => {
+    epoch.current += 1;
+    botFailures.current = 0;
+    setBotError(false);
+  }, []);
+
   const newGame = useCallback(
-    async (
+    (
       color: PlayerColor = playerColor,
       elo: number = botElo,
       personaId: string | null = personalityId,
     ) => {
+      abandonThinking();
+      setGameId(newGameId());
       chessRef.current = new Chess();
       setPlayerColor(color);
       const persona = personaId ? getPersonality(personaId) : undefined;
@@ -290,36 +328,30 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
       setBotLine(undefined);
       setFen(chessRef.current.fen());
       setStatus("playing");
-      await clearCurrentGame();
     },
-    [playerColor, botElo, personalityId],
+    [abandonThinking, playerColor, botElo, personalityId],
   );
 
   const selectPersonality = useCallback(
     (p: Personality) => {
-      void newGame(playerColor, p.elo, p.id);
+      newGame(playerColor, p.elo, p.id);
     },
     [newGame, playerColor],
   );
 
   const resign = useCallback(() => {
+    abandonThinking();
     syncFromChess(true);
     const persona = personalityId ? getPersonality(personalityId) : undefined;
     if (persona) setBotLine(randomOneLiner(persona));
-    void recordGameStat({
-      id: `game-${Date.now()}`,
-      result: "resigned",
-      botElo,
-      blunders: 0,
-      date: Date.now(),
-    });
-  }, [botElo, personalityId, syncFromChess]);
+  }, [abandonThinking, personalityId, syncFromChess]);
 
   /** Undo last full move pair (player + bot). Unlimited vs bots. */
   const takeback = useCallback(() => {
     const chess = chessRef.current;
     const hist = chess.history({ verbose: true });
     if (hist.length === 0) return;
+    abandonThinking();
     const last = hist[hist.length - 1]!;
     chess.undo();
     // If the last ply was the bot, also undo the player's move before it
@@ -330,18 +362,23 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     const prev = after[after.length - 1];
     setLastMove(prev ? { from: prev.from, to: prev.to } : null);
     syncFromChess();
-  }, [playerColor, syncFromChess]);
+  }, [abandonThinking, playerColor, syncFromChess]);
 
   const requestHint = useCallback(async () => {
     if (hintsUsed >= 3) return;
     const chess = chessRef.current;
     if (chess.turn() !== playerColor) return;
+    const askedAt = chess.fen();
+    const askedIn = epoch.current;
     try {
       const engine = getPlayEngine();
       const evaluation = await engine.evaluate(chess.fen(), { depth: 12 });
       const best = evaluation.bestLine[0];
       if (!best || best.length < 4) return;
+      // The player moved on while the engine was looking: don't spend the hint
+      if (epoch.current !== askedIn || chessRef.current.fen() !== askedAt) return;
       setCoachReview(null);
+      setViewIndex(null);
       setHintArrow({ from: best.slice(0, 2), to: best.slice(2, 4) });
       setHintsUsed((h) => h + 1);
     } catch (e) {
@@ -363,43 +400,31 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     setCoachReview(null);
   }, []);
 
-  /** View-only scrub through earlier positions */
+  /** View-only scrub through earlier positions; null = live */
   const scrubTo = useCallback((index: number | null) => {
     setCoachReview(null);
-    if (index === null) {
-      setViewIndex(null);
-      setFen(chessRef.current.fen());
-      return;
-    }
-    const temp = new Chess();
-    const moves = chessRef.current.history();
-    for (let i = 0; i <= index && i < moves.length; i++) {
-      temp.move(moves[i]!);
-    }
     setViewIndex(index);
-    setFen(temp.fen());
   }, []);
 
-  const displayFen = coachReview
-    ? coachReview.fen
-    : viewIndex === null
-      ? fen
-      : (() => {
-          const temp = new Chess();
-          const moves = history;
-          for (let i = 0; i <= viewIndex && i < moves.length; i++) {
-            temp.move(moves[i]!);
-          }
-          return temp.fen();
-        })();
+  const viewed = useMemo(() => {
+    if (viewIndex === null) return null;
+    const temp = new Chess();
+    for (const san of history.slice(0, viewIndex + 1)) temp.move(san);
+    const last = temp.history({ verbose: true }).at(-1);
+    return {
+      fen: temp.fen(),
+      lastMove: last ? { from: last.from as string, to: last.to as string } : null,
+    };
+  }, [history, viewIndex]);
 
-  const displayArrow = coachReview?.arrow ?? hintArrow;
+  const displayFen = coachReview?.fen ?? viewed?.fen ?? fen;
+  const displayArrow = coachReview?.arrow ?? (viewed ? null : hintArrow);
 
   const isPlayersTurn =
     status === "playing" &&
     viewIndex === null &&
     !coachReview &&
-    chessRef.current.turn() === playerColor;
+    fen.split(" ")[1] === playerColor;
 
   return {
     fen: displayFen,
@@ -412,7 +437,9 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     hintsUsed,
     hintsRemaining: Math.max(0, 3 - hintsUsed),
     hintArrow: displayArrow,
-    lastMove,
+    lastMove: viewed ? viewed.lastMove : lastMove,
+    gameId,
+    botError,
     engineReady,
     hydrated,
     isPlayersTurn,
@@ -425,8 +452,6 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     clearCoachReview,
     coachReviewActive: coachReview != null,
     scrubTo,
-    setBotElo,
-    setPlayerColor,
     botStyle,
     setBotStyle,
     personalityId,
@@ -436,6 +461,5 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
       setHintArrow(null);
       setCoachReview(null);
     },
-    pgn: () => chessRef.current.pgn(),
   };
 }

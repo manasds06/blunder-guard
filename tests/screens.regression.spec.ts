@@ -1,0 +1,88 @@
+import { test, expect } from "@playwright/test";
+import { Chess } from "chess.js";
+import { LOCAL_PUZZLES } from "../lib/puzzles/bank";
+import { drag, tap } from "./helpers";
+
+for (const path of ["/", "/play", "/puzzles", "/analyze", "/openings", "/dashboard"]) {
+  test(`${path} fits a phone without sideways scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(path);
+    await page.waitForTimeout(500);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(375);
+  });
+}
+
+const only = (id: string) => LOCAL_PUZZLES.find((p) => p.id === id)!;
+
+test("a multi-move puzzle plays the reply and finishes", async ({ page }) => {
+  const puzzle = LOCAL_PUZZLES.find((p) => p.moves.split(" ").length === 3 && !/[qrbn]( |$)/.test(p.moves))!;
+  await page.route("**/api/puzzles", (r) => r.fulfill({ json: { puzzles: [puzzle] } }));
+  await page.goto("/puzzles");
+  const status = page.getByTestId("puzzle-status");
+  await expect(status).toHaveText("find the best move");
+  const [a, , c] = puzzle.moves.split(" ") as [string, string, string];
+  await tap(page, a.slice(0, 2), a.slice(2, 4));
+  await expect(status).toHaveText("correct — keep going");
+  await tap(page, c.slice(0, 2), c.slice(2, 4));
+  await expect(status).toContainText("solved");
+});
+
+test("a wrong answer shows the solution, and an underpromotion is not a queen", async ({ page }) => {
+  await page.route("**/api/puzzles", (r) => r.fulfill({ json: { puzzles: [only("local-hanging-queen")] } }));
+  await page.goto("/puzzles");
+  await expect(page.getByTestId("puzzle-status")).toHaveText("find the best move");
+  await tap(page, "b1", "c3");
+  await expect(page.getByTestId("puzzle-status")).toHaveText("Nc3 is incorrect — solution: Nxd4");
+
+  const fen = "8/P6k/8/8/8/8/8/K7 w - - 0 1";
+  expect(new Chess(fen).moves()).toContain("a8=Q");
+  await page.unroute("**/api/puzzles");
+  await page.route("**/api/puzzles", (r) =>
+    r.fulfill({ json: { puzzles: [{ id: "promo", fen, moves: "a7a8q", rating: 600, themes: [], popularity: 0 }] } }),
+  );
+  await page.reload();
+  await expect(page.getByTestId("puzzle-status")).toHaveText("find the best move");
+  await tap(page, "a7", "a8");
+  await page.getByTestId("promote-q").click();
+  await expect(page.getByTestId("puzzle-status")).toHaveText("solved — a8=Q");
+});
+
+test("ticking a theme does not throw away the current puzzle", async ({ page }) => {
+  await page.goto("/puzzles");
+  await expect(page.getByTestId("puzzle-status")).toHaveText("find the best move");
+  const board = () => page.locator("#puzzle-board-board, [data-square]").evaluateAll((els) =>
+    els.map((e) => e.querySelector("[data-piece]")?.getAttribute("data-piece") ?? "-").join(""));
+  // Pieces slide in from the starting position; wait until they settle
+  let before = "";
+  await expect(async () => {
+    const last = before;
+    before = await board();
+    expect(before).toBe(last);
+  }).toPass({ intervals: [400], timeout: 10_000 });
+  await page.getByRole("button", { name: "mateIn2" }).click();
+  await page.waitForTimeout(500);
+  expect(await board()).toBe(before);
+});
+
+test("analysis looks at the chosen side and admits when a PGN is broken", async ({ page }) => {
+  await page.goto("/analyze");
+  await page.getByTestId("pgn-input").fill("1. e4 e5 2. Nf3 f6 3. Nxe5 fxe5 4. Zz9 d6");
+  await page.getByTestId("analyze-color").getByText("Black").click();
+  await page.getByTestId("analyze-btn").click();
+  await expect(page.getByTestId("pgn-warning")).toContainText("4. Zz9", { timeout: 40_000 });
+  await expect(page.getByText(/^f6/).first()).toBeVisible();
+});
+
+test("openings explain the move that was played; illegal drops are ignored", async ({ page }) => {
+  await page.goto("/openings");
+  await page.getByRole("button", { name: /Scandinavian/ }).click();
+  await drag(page, "d7", "d5");
+  await expect(page.getByText(/Immediate challenge/)).toBeVisible();
+  await drag(page, "d8", "a8");
+  await expect(page.getByTestId("opening-status")).toHaveText("Good — keep going");
+  await drag(page, "d8", "d5");
+  await expect(page.getByText(/Take the pawn back/)).toBeVisible();
+  await drag(page, "d5", "e5");
+  await expect(page.getByTestId("opening-status")).toContainText("Qa5");
+});

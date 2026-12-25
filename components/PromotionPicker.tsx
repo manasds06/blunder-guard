@@ -1,0 +1,53 @@
+"use client";
+
+import type { PromotionPiece } from "@/lib/chess/moves";
+
+const CHOICES: { piece: PromotionPiece; label: string; glyph: string }[] = [
+  { piece: "q", label: "Queen", glyph: "♛" },
+  { piece: "r", label: "Rook", glyph: "♜" },
+  { piece: "b", label: "Bishop", glyph: "♝" },
+  { piece: "n", label: "Knight", glyph: "♞" },
+];
+
+/** Asks which piece a pawn becomes. */
+export function PromotionPicker({
+  open,
+  onPick,
+  onCancel,
+}: {
+  open: boolean;
+  onPick: (piece: PromotionPiece) => void;
+  onCancel: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Choose a promotion piece"
+      data-testid="promotion-picker"
+      onClick={onCancel}
+    >
+      <div className="card p-4" onClick={(e) => e.stopPropagation()}>
+        <p className="label mb-3">promote to</p>
+        <div className="grid grid-cols-4 gap-2">
+          {CHOICES.map((c) => (
+            <button
+              key={c.piece}
+              type="button"
+              className="btn btn-ghost flex-col px-3 py-2"
+              onClick={() => onPick(c.piece)}
+              data-testid={`promote-${c.piece}`}
+            >
+              <span className="text-3xl leading-none" aria-hidden>
+                {c.glyph}
+              </span>
+              <span className="text-[0.6875rem]">{c.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

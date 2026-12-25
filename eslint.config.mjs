@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored engines and the Python environment
+    "public/engine/stockfish.js",
+    "public/engine/ort/**",
+    "ml/**",
   ]),
 ]);
 

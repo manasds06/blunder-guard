@@ -1,7 +1,15 @@
 # Capstone Plan — Manas-Bot (human-like neural bot)
 
-**Status:** Plan ready for owner sign-off before training runs.  
-**App integration:** `OnnxBotProvider` stub is already wired behind `EngineProvider` so UI needs zero changes when a real `.onnx` model lands.
+**Status: done (trained 2026-11-26, shipped).** The rest of this page is the original plan, kept for reference. What was built differs in four ways:
+
+| Plan | Built |
+|---|---|
+| One ~700-rated band (575–825) | One network for 600–2000, with the rating as an input |
+| 2–5M positions | 3.2M positions from 56,011 September 2026 games |
+| ≥40% top-1 | 40.9% on 4,298 October positions (Stockfish's best move: 36.8%) |
+| `public/models/manas-bot.onnx` | `public/models/human-bot.onnx` (2 MB) |
+
+Results are in the [README](../README.md), the reasoning in the [learning log](./LEARNING_LOG.md). The planned strength test became the Elo harness (`ml/match.py`). Still open: the owner's own 10-game "does it feel human" journal.
 
 ## Reality check
 
@@ -45,13 +53,27 @@ Estimated playing strength goal after training: **600–900 Elo**.
 ## Sign-off checklist
 
 - [ ] Owner approves this plan (data band, encoding, success metric)
-- [ ] Colab / GPU access confirmed
-- [ ] Training scripts under `ml/` implemented
-- [ ] Model file committed or downloaded in CI
-- [ ] `OnnxBotProvider` loads real weights (replace stub)
+- [x] Colab / GPU access confirmed (not needed: ~32 minutes on an M5 MacBook)
+- [x] Training scripts under `ml/` implemented
+- [x] Model file committed
+- [x] `OnnxBotProvider` loads real weights (replace stub)
 
 ## Non-goals for v1
 
-- Multi-Elo conditional network (one net for many ratings) — later
-- Value head / self-play RL
+- ~~Multi-Elo conditional network (one net for many ratings) — later~~ (built in v1)
+- Value head / self-play RL (moved to the strength track below)
 - Training on the owner's own games (too few; wrong distribution)
+
+## After v1: Strength Track
+
+Once Manas-Bot (human-like ~700) ships, the same pipeline is reused to build **stronger** bots. Full plan: `plans/07-PHASE-strength-track.md`.
+
+| Stage | What gets added | Rough target | Main ML lesson |
+|---|---|---|---|
+| 7.0 | Elo measurement harness (matches vs Stockfish levels) | — | Honest evaluation |
+| 7.1 | Policy net trained on 2200+ games, bigger net | ~1600–2000 | Scaling, data quality |
+| 7.2 | Value head (who's winning) | Same Elo, better judgement | Multi-task learning, distillation |
+| 7.3 | MCTS search guided by the net | ~2000–2400 | Tree search, PUCT |
+| 7.4 | Self-play RL **or** NNUE + alpha-beta | Higher; NNUE 2500+ possible | RL, or distillation + quantization |
+
+Design choices in v1 that make this easier: keep the move encoding and data pipeline general (rating band is a parameter, not hard-coded), and keep the model architecture configurable (blocks/filters as arguments).

@@ -135,3 +135,17 @@ A: Top-1 is the model's single most likely move (41%). As a bot it *samples* fro
 
 **Q: What is the baseline, and why is it computed exactly?**
 A: Move-match: how often a method plays the human's actual move. For the current low-rated bots the app picks one of Stockfish's top N lines with geometric weights (0.55×), so the match chance is the sum of the weights of the lines equal to the human's move. That's an exact expectation, with no sampling noise. Bots at 1400+ use Stockfish's internal randomness, so those are sampled once per position.
+
+## Measuring strength, and a pilot that failed first
+
+**Q: How do you put a rating on a bot?**
+A: Play many games and find the ratings that best explain the scores (Bradley-Terry, the model behind Elo). Ratings are only relative, so one player is fixed: Stockfish's 1320 setting. Each opening is played with both colours, and the 95% interval resamples those pairs, because the two games are related.
+
+**Q: What did it show that move-match did not?**
+A: The human-like bot predicts moves differently at each rating setting, but all settings came out about equally strong. Predicting a player's typical move is not the same as playing at their strength. The Stockfish-style bots turned out far stronger than their labels.
+
+**Q: Why did the first blunder network lose to a model with a few simple facts?**
+A: It had those facts and the board, so it had no less information. It failed to learn the easy part well. Freezing the simple model and training the network only on what is left over (a residual) turned a 0.049 loss into a 0.026 gain in AUROC. Without a strong baseline, 0.742 would have looked like success.
+
+**Q: Why AUROC and not accuracy?**
+A: Only 8% of moves are blunders, so always answering "no blunder" is 92% accurate and useless. AUROC asks how often a real blunder is ranked above a normal move.

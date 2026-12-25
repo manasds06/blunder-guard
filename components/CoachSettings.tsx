@@ -22,7 +22,7 @@ type Props = {
 };
 
 export function CoachSettings({
-  available = ALL_PROVIDERS,
+  available = [],
   onChange,
 }: Props) {
   const [settings, setSettings] = useState<AppSettings>({

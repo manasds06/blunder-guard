@@ -73,20 +73,20 @@ Switch in UI via Settings → Coach LLM, or env `LLM_PROVIDER`. Model overrides:
 ## Phase 3 — Puzzle trainer
 
 ```
-/puzzles → selectPuzzle (±100 Elo, SRS due first)
-        → parsePuzzleLine (setup ply + solution)
+/puzzles → choosePuzzle (SRS due first, then unseen near ±100 Elo)
         → recordAttempt → Elo update + Leitner SRS
 ```
 
-- **Local bank** (`lib/puzzles/bank.ts`) ships 10 curated puzzles so the feature works offline.
+- **Local bank** (`lib/puzzles/bank.ts`) ships about 300 puzzles so the feature works offline. `ml/mine_puzzles.py` finds them in real Lichess games: Stockfish confirms there is one winning move, and the human-move model estimates the difficulty.
 - **Supabase/Prisma** optional: set `DATABASE_URL` and run `npm run import:puzzles -- path/to.csv`.
 - Practice-by-theme mode never touches puzzle rating.
-- Failed puzzles enter SRS intervals `[1, 3, 7]` days.
+- Failed puzzles enter SRS intervals `[1, 3, 7]` days; solving the last one retires the puzzle.
+- One format everywhere: `fen` is what the solver sees. Lichess rows (opponent's move first) are converted by `fromLichess()` in the API.
 
 ## Phase 4 — Analysis + accounts
 
 ```
-PGN → sanitize → Stockfish sweep (dedicated provider instance)
+PGN → parsePgn → Stockfish sweep (dedicated provider instance)
     → detector on user moves → top 3 mistakes → coach key lesson
 ```
 
@@ -100,10 +100,26 @@ PGN → sanitize → Stockfish sweep (dedicated provider instance)
 - **Openings** (`/openings`): Italian, anti-Sicilian, Scandinavian, KID-lite — drill by FEN/move order; SRS on misses.
 - **Personalities**: `PersonalityWrapper` (Decorator) biases MultiPV sampling — aggressive / solid / speedy — without changing Elo caps.
 
-## Phase 6 — Manas-Bot (capstone)
+## Phase 6 — Human-like bot (capstone)
 
-- Plan: `docs/CAPSTONE_PLAN.md` (sign off before training).
-- `lib/engine/onnx-bot.ts` implements `EngineProvider`; selectable as **Manas-Bot** on /play.
-- Without `/public/models/manas-bot.onnx`, falls back to weak Stockfish MultiPV sampling.
-- ML stubs: `ml/prepare_data.py`, `ml/train.py`, `ml/export_onnx.py`.
-- Hints still use Stockfish (`evaluate` → `NotSupportedError`).
+```
+FEN → human-encoding.ts (17 planes) → human-bot-worker.js (ONNX) → 4096 logits
+    → mask illegal → sample → UCI
+```
+
+- `lib/engine/onnx-bot.ts` implements `EngineProvider`; it is the **Human-like** opponent and the Manas-Bot personality.
+- The model is `public/models/human-bot.onnx` (0.5M parameters, 2 MB). If it can't load, the bot falls back to weak Stockfish and logs a warning.
+- `human-encoding.test.ts` checks the TypeScript encoder against a fixture written by the Python one.
+- Hints and the coach still use Stockfish (`evaluate` → `NotSupportedError`).
+- Python side: `ml/prepare_data.py` → `train.py` → `eval_model.py` → `export_onnx.py`.
+
+## Rules that keep game state right
+
+- **Epochs.** `useChessGame` bumps a counter on new game, takeback and resign. A bot search or hint started before the bump is dropped when it returns, so a late answer can't change a game it no longer belongs to.
+- **The coach feed is derived.** Verdicts are stored under the exact line of moves they judged, and the feed shows the ones on the current line. A takeback needs no cleanup.
+- **Swings are capped at ±10 pawns**, so +15 → +12 isn't called a blunder. Walking into a forced mate always is.
+- **One game record.** Results are saved by game id once the game ends and updated as the last verdicts arrive.
+
+## Elo harness
+
+`ml/match.py` plays bots against each other from 400 level openings, each played twice with colours swapped, and fits one rating per bot with 95% intervals (`ml/bgml/elo.py`). `ml/bgml/players.py` runs the app's bots on the app's own Stockfish.js file under Node, with the app's time limits.
