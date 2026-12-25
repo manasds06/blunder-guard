@@ -96,7 +96,7 @@ PGN → parsePgn → Stockfish sweep (dedicated provider instance)
 
 ## Phase 5 — Dashboard, openings, personalities
 
-- **Dashboard** (`/dashboard`): blunders/game sparkline, puzzle rating, win rate by Elo, estimated strength.
+- **Dashboard** (`/dashboard`): average blunders in the last 5 games against the 5 before, one bar per game, puzzle rating, level, wins by opponent, recent games.
 - **Openings** (`/openings`): Italian, anti-Sicilian, Scandinavian, KID-lite — drill by FEN/move order; SRS on misses.
 - **Personalities**: `PersonalityWrapper` (Decorator) changes which moves a bot likes — aggressive / solid / speedy — without changing Elo caps.
 
