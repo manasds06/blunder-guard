@@ -1,145 +1,167 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  aggregateDashboard,
-  type DashboardData,
-} from "@/lib/stats/aggregate";
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { BlunderBars, RatingLine } from "@/components/ProgressCharts";
 import { getPuzzleMeta } from "@/lib/puzzles/session";
+import { aggregateDashboard, blunderTrend, type DashboardData } from "@/lib/stats/aggregate";
+
+const RESULT: Record<string, string> = { win: "Won", loss: "Lost", draw: "Draw", resigned: "Resigned" };
+const SHOWN_GAMES = 24;
+const SHOWN_PUZZLES = 100;
+
+type Loaded = { data: DashboardData; puzzleRating: number };
 
 export function DashboardScreen() {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | "failed" | null>(null);
 
   useEffect(() => {
-    void (async () => {
+    (async () => {
       const meta = await getPuzzleMeta();
-      const agg = await aggregateDashboard(meta.streak);
-      setData(agg);
-    })();
+      setLoaded({ data: await aggregateDashboard(meta.streak), puzzleRating: meta.puzzleRating });
+    })().catch((e) => {
+      console.warn("Progress unavailable", e);
+      setLoaded("failed");
+    });
   }, []);
 
-  if (!data) {
+  if (loaded === null) return <p className="p-8 text-[var(--muted)]">Loading your progress…</p>;
+  if (loaded === "failed")
+    return <Message title="Your progress can’t be read" body="This browser is blocking storage. Allow it for this page, then reload." />;
+
+  const { data, puzzleRating } = loaded;
+  const { games, puzzleRatingHistory: puzzles } = data;
+  if (games.length === 0 && puzzles.length === 0)
     return (
-      <div className="p-8 text-[var(--muted)]">Loading dashboard…</div>
+      <Message title="Your progress will show up here" body="Finish a game or solve a puzzle, and you’ll see whether your blunders are going down.">
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Link href="/play" className="btn btn-primary px-5 py-2.5">Play a game</Link>
+          <Link href="/puzzles" className="btn btn-ghost px-5 py-2.5">Solve puzzles</Link>
+        </div>
+      </Message>
     );
-  }
+
+  const trend = blunderTrend(games);
+  const numbers = [
+    { label: "Your level", value: data.estimatedStrength ?? "Not known yet" },
+    { label: "Games this week", value: data.gamesThisWeek },
+    { label: "Puzzle rating", value: puzzleRating },
+    { label: "Puzzle days in a row", value: data.puzzleStreak },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mt-1 text-4xl font-semibold tracking-[-0.035em]">
-        Dashboard
-      </h1>
-      <p className="mt-2 text-sm text-[var(--muted)]">
-        The number to watch is blunders per game. When it falls, your strength rises.
-      </p>
+    <div className="mx-auto grid w-full max-w-[86rem] gap-x-16 gap-y-12 px-4 pb-14 pt-8 min-[60rem]:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-w-0 flex-col gap-12">
+        <section>
+          {trend ? (
+            <>
+              <h1 className="text-4xl font-semibold leading-none tracking-[-0.04em] sm:text-5xl">
+                {trend.now} {trend.now === 1 ? "blunder" : "blunders"} a game
+              </h1>
+              <p className="mb-6 mt-3 text-lg text-[var(--muted)]">
+                {trend.before === null
+                  ? `Average of your last ${trend.count === 1 ? "game" : `${trend.count} games`}. This is the number to bring down.`
+                  : trend.now < trend.before
+                    ? `Average of your last 5 games, down from ${trend.before} in the 5 before.`
+                    : trend.now > trend.before
+                      ? `Average of your last 5 games, up from ${trend.before} in the 5 before.`
+                      : "Average of your last 5 games, the same as the 5 before."}
+              </p>
+              <BlunderBars games={games.slice(-SHOWN_GAMES)} />
+            </>
+          ) : (
+            <>
+              <h1 className="text-4xl font-semibold leading-none tracking-[-0.04em] sm:text-5xl">Your progress</h1>
+              <p className="mt-3 text-lg text-[var(--muted)]">Finish a game to see how many blunders you make.</p>
+              <Link href="/play" className="btn btn-primary mt-5 px-5 py-2.5">Play a game</Link>
+            </>
+          )}
+        </section>
 
-      {data.empty && (
-        <p className="card mt-8 p-6 text-sm text-[var(--muted)]">
-          Play 3 games (and a few puzzles) to unlock trends.
-        </p>
-      )}
-
-      <div className="mt-8 grid gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
-        <Stat
-          label="estimated strength"
-          value={data.estimatedStrength ? `${data.estimatedStrength}` : "—"}
-        />
-        <Stat label="games this week" value={String(data.gamesThisWeek)} />
-        <Stat label="puzzle streak" value={String(data.puzzleStreak)} />
+        <Section title="Puzzle rating">
+          {puzzles.length > 1 ? (
+            <RatingLine points={puzzles.slice(-SHOWN_PUZZLES)} />
+          ) : (
+            <p className="text-[var(--muted)]">
+              Solve a few <Link href="/puzzles" className="font-semibold text-[var(--fg)] underline underline-offset-4">puzzles</Link> to see your rating move.
+            </p>
+          )}
+        </Section>
       </div>
 
-      <section className="mt-10">
-        <h2 className="mb-3 text-xl font-semibold">Blunders per game</h2>
-        <Sparkline
-          points={data.blundersPerGame.map((b) => b.blunders)}
-          color="var(--danger)"
-          empty="No analyzed games yet"
-        />
-      </section>
+      <aside className="flex min-w-0 flex-col gap-9">
+        <Section title="At a glance">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1">
+            {numbers.map((n) => (
+              <div key={n.label} className="contents">
+                <dt className="text-[var(--muted)]">{n.label}</dt>
+                <dd className="tabular text-right font-semibold">{n.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[0.9375rem] leading-snug text-[var(--muted)]">
+            Your level is the strongest opponent you beat at least half the time, over 3 games or more.
+          </p>
+        </Section>
 
-      <section className="mt-10">
-        <h2 className="mb-3 text-xl font-semibold">Puzzle rating</h2>
-        <Sparkline
-          points={data.puzzleRatingHistory.map((p) => p.rating)}
-          color="var(--accent)"
-          empty="Solve puzzles to see rating over time"
-        />
-      </section>
+        {games.length > 0 && (
+          <>
+            <Section title="Wins by opponent">
+              <ul className="flex flex-col gap-2">
+                {data.winRateByElo.map((row) => (
+                  <li key={row.elo} className="tabular grid grid-cols-[3rem_1fr_auto] items-center gap-3">
+                    <span>{row.elo}</span>
+                    <span className="h-2 overflow-hidden rounded-full bg-[var(--border)]" aria-hidden>
+                      <span className="block h-full rounded-full bg-[var(--fg)]" style={{ width: `${(100 * row.wins) / row.games}%` }} />
+                    </span>
+                    <span className="text-[var(--muted)]">{row.wins} of {row.games}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
 
-      <section className="mt-10">
-        <h2 className="mb-3 text-xl font-semibold">Win rate by bot elo</h2>
-        {data.winRateByElo.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">No games recorded yet.</p>
-        ) : (
-          <ul className="space-y-2.5">
-            {data.winRateByElo.map((row) => {
-              const pct = row.games ? Math.round((100 * row.wins) / row.games) : 0;
-              return (
-                <li
-                  key={row.elo}
-                  className="flex items-center gap-3 tabular text-sm"
-                >
-                  <span className="w-12">{row.elo}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--ok)]"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="w-24 text-[var(--muted)]">
-                    {pct}% ({row.wins}/{row.games})
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+            <Section title="Recent games">
+              <table className="tabular w-full text-left">
+                <thead className="text-[0.9375rem] text-[var(--muted)]">
+                  <tr>
+                    <th className="pb-1 font-normal">Result</th>
+                    <th className="pb-1 font-normal">Opponent</th>
+                    <th className="pb-1 text-right font-normal">Blunders</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {games.slice(-6).toReversed().map((g) => (
+                    <tr key={g.id}>
+                      <td className="py-1 font-semibold">{RESULT[g.result] ?? g.result}</td>
+                      <td className="py-1">{g.botElo}</td>
+                      <td className="py-1 text-right">{g.blunders}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Section>
+          </>
         )}
-      </section>
+      </aside>
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="bg-[var(--panel)] p-5">
-      <p className="label">{label}</p>
-      <p className="mt-2 text-3xl font-medium">
-        {value}
-      </p>
-    </div>
+    <section>
+      <h2 className="mb-3 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
   );
 }
 
-function Sparkline({
-  points,
-  color,
-  empty,
-}: {
-  points: number[];
-  color: string;
-  empty: string;
-}) {
-  if (points.length < 2) {
-    return <p className="text-sm text-[var(--muted)]">{empty}</p>;
-  }
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const span = Math.max(1, max - min);
-  const w = 400;
-  const h = 80;
-  const pts = points
-    .map((v, i) => {
-      const x = (i / (points.length - 1)) * w;
-      const y = h - 4 - ((v - min) / span) * (h - 8);
-      return `${x},${y}`;
-    })
-    .join(" ");
+function Message({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      className="w-full max-w-xl rounded-md border border-[var(--border)] bg-[var(--panel)]"
-    >
-      <polyline fill="none" stroke={color} strokeWidth={1.5} points={pts} />
-    </svg>
+    <div className="mx-auto w-full max-w-[86rem] px-4 pt-[16svh]">
+      <h1 className="max-w-[16ch] text-4xl font-semibold leading-none tracking-[-0.04em] sm:text-5xl">{title}</h1>
+      <p className="mt-4 max-w-[46ch] text-lg leading-relaxed text-[var(--muted)]">{body}</p>
+      {children}
+    </div>
   );
 }

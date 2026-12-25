@@ -14,13 +14,12 @@ export type GameStat = {
 
 export type DashboardData = {
   puzzleRatingHistory: { date: number; rating: number }[];
-  blundersPerGame: { date: number; blunders: number }[];
+  /** Finished games, oldest first */
+  games: GameStat[];
   winRateByElo: { elo: number; wins: number; games: number }[];
   estimatedStrength: number | null;
-  themeCounts: Record<string, number>;
   gamesThisWeek: number;
   puzzleStreak: number;
-  empty: boolean;
 };
 
 interface StatsDB extends DBSchema {
@@ -45,11 +44,24 @@ export async function recordGameStat(stat: GameStat): Promise<void> {
   await db.put("gameStats", stat);
 }
 
+/** Average blunders in the last 5 games, and in the 5 before once there are 10. Games oldest first. */
+export function blunderTrend(games: { blunders: number }[]) {
+  if (games.length === 0) return null;
+  const mean = (g: { blunders: number }[]) =>
+    Math.round((10 * g.reduce((sum, x) => sum + x.blunders, 0)) / g.length) / 10;
+  const recent = games.slice(-5);
+  return {
+    count: recent.length,
+    now: mean(recent),
+    before: games.length >= 10 ? mean(games.slice(-10, -5)) : null,
+  };
+}
+
 export async function aggregateDashboard(
   puzzleStreak = 0,
 ): Promise<DashboardData> {
   const db = await openStats();
-  const games = await db.getAll("gameStats");
+  const games = (await db.getAll("gameStats")).sort((a, b) => a.date - b.date);
   const attempts = await db.getAll("puzzleAttempts");
 
   // Also try puzzle DB from session module store name
@@ -68,11 +80,6 @@ export async function aggregateDashboard(
       .map((a) => ({ date: a.date, rating: a.userRatingAfter }))
       .sort((a, b) => a.date - b.date);
   }
-
-  const blundersPerGame = games
-    .slice()
-    .sort((a, b) => a.date - b.date)
-    .map((g) => ({ date: g.date, blunders: g.blunders }));
 
   const byElo = new Map<number, { wins: number; games: number }>();
   for (const g of games) {
@@ -107,12 +114,10 @@ export async function aggregateDashboard(
 
   return {
     puzzleRatingHistory: puzzleHistory,
-    blundersPerGame,
+    games,
     winRateByElo,
     estimatedStrength,
-    themeCounts: {},
     gamesThisWeek,
     puzzleStreak,
-    empty: games.length < 3 && puzzleHistory.length < 3,
   };
 }
