@@ -116,7 +116,8 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const saved = await loadCurrentGame();
+      // Storage can be blocked (private windows); play on without saving
+      const saved = await loadCurrentGame().catch(() => undefined);
       if (cancelled) return;
       if (saved) {
         // Keep the opponent across refreshes, even after a finished game
@@ -175,7 +176,7 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
   useEffect(() => {
     if (!hydrated) return;
     if (status === "idle") return;
-    void persist();
+    persist().catch((e) => console.warn("Game not saved", e));
   }, [fen, history, status, hydrated, persist]);
 
   const syncFromChess = useCallback(

@@ -82,7 +82,7 @@ const DB_VERSION = 1;
 
 let dbPromise: Promise<IDBPDatabase<BlunderGuardDB>> | null = null;
 
-function getDb(): Promise<IDBPDatabase<BlunderGuardDB>> {
+async function getDb(): Promise<IDBPDatabase<BlunderGuardDB>> {
   if (!dbPromise) {
     dbPromise = openDB<BlunderGuardDB>(DB_NAME, DB_VERSION, {
       upgrade(db) {
@@ -134,8 +134,10 @@ export async function loadLastGame(): Promise<SavedGame | undefined> {
 }
 
 export async function loadSettings(): Promise<AppSettings> {
-  const db = await getDb();
-  const row = await db.get("settings", "app");
+  // Blocked storage (private windows) means default settings, not a broken page
+  const row = await getDb()
+    .then((db) => db.get("settings", "app"))
+    .catch(() => undefined);
   return (
     row ?? {
       blunderCheckMode: true,
@@ -152,14 +154,17 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
 export async function getCachedExplanation(
   key: string,
 ): Promise<string | undefined> {
-  const db = await getDb();
-  return (await db.get("explanationCache", key))?.text;
+  return getDb()
+    .then((db) => db.get("explanationCache", key))
+    .then((row) => row?.text)
+    .catch(() => undefined);
 }
 
 export async function setCachedExplanation(
   key: string,
   text: string,
 ): Promise<void> {
-  const db = await getDb();
-  await db.put("explanationCache", { key, text, createdAt: Date.now() });
+  await getDb()
+    .then((db) => db.put("explanationCache", { key, text, createdAt: Date.now() }))
+    .catch(() => undefined);
 }

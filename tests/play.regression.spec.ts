@@ -65,13 +65,18 @@ test("the coach forgets moves that were taken back", async ({ page }) => {
 
 test("promotion asks for a piece", async ({ page }) => {
   await seedGame(page, ["a4", "b5", "axb5", "a6", "bxa6", "Bb7", "axb7", "Nc6"]);
-  await drag(page, "b7", "a8");
+  // A drag before the board is ready is lost, so repeat until the picker opens
+  await expect(async () => {
+    await drag(page, "b7", "a8");
+    await expect(page.getByTestId("promote-n")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByTestId("promote-n").click();
   // A knight here may trip the blunder check; that is fine
   const anyway = page.getByTestId("blunder-check-anyway");
-  await expect(moves(page).getByText("bxa8=N").or(anyway)).toBeVisible({ timeout: 10_000 }).catch(() => {});
-  if (await anyway.isVisible()) await anyway.click();
-  await expect(moves(page)).toContainText("bxa8=N");
+  await expect(async () => {
+    if (await anyway.isVisible()) await anyway.click();
+    await expect(moves(page)).toContainText("bxa8=N", { timeout: 200 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test("a win is announced, recorded and can be analyzed later", async ({ page }) => {
@@ -85,4 +90,16 @@ test("a win is announced, recorded and can be analyzed later", async ({ page }) 
   await page.goto("/analyze");
   await page.getByRole("button", { name: "Analyze my last game" }).click();
   await expect(page.getByTestId("pgn-input")).toHaveValue(/Qxf7#/);
+});
+
+test("the game still works when the browser blocks storage", async ({ page }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+  });
+  await openPlay(page);
+  await tap(page, "e2", "e4");
+  await expect(moves(page)).toHaveText(/1\.e4\S+/, { timeout: 15_000 });
+  await expect(page.getByTestId("coach-verdict")).toBeVisible();
 });

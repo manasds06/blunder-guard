@@ -17,6 +17,9 @@ export default defineConfig({
     // gets its client JS blocked and the page never hydrates.
     baseURL: `http://localhost:${port}`,
     trace: "on-first-retry",
+    // Without these a stuck click or page load waits for the whole test timeout
+    actionTimeout: 10_000,
+    navigationTimeout: 20_000,
   },
   webServer: {
     command: `npm run dev -- -p ${port}`,

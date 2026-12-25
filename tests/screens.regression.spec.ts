@@ -53,7 +53,13 @@ test("ticking a theme does not throw away the current puzzle", async ({ page }) 
   await expect(page.getByTestId("puzzle-status")).toHaveText("find the best move");
   const board = () => page.locator("#puzzle-board-board, [data-square]").evaluateAll((els) =>
     els.map((e) => e.querySelector("[data-piece]")?.getAttribute("data-piece") ?? "-").join(""));
-  const before = await board();
+  // Pieces slide in from the starting position; wait until they settle
+  let before = "";
+  await expect(async () => {
+    const last = before;
+    before = await board();
+    expect(before).toBe(last);
+  }).toPass({ intervals: [400], timeout: 10_000 });
   await page.getByRole("button", { name: "mateIn2" }).click();
   await page.waitForTimeout(500);
   expect(await board()).toBe(before);
