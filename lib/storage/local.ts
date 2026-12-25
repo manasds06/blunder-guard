@@ -15,6 +15,10 @@ export type SavedGame = {
   hintsUsed: number;
   updatedAt: number;
   result?: string;
+  // Added later, so games saved by older versions lack them
+  gameId?: string;
+  botStyle?: "stockfish" | "human";
+  personalityId?: string | null;
 };
 
 export type AppSettings = {
@@ -100,17 +104,19 @@ function getDb(): Promise<IDBPDatabase<BlunderGuardDB>> {
   return dbPromise;
 }
 
-export const CURRENT_GAME_ID = "current";
+const CURRENT_GAME_ID = "current";
+const LAST_FINISHED_ID = "last-finished";
 
 export async function saveCurrentGame(
-  game: Omit<SavedGame, "id" | "updatedAt"> & { id?: string },
+  game: Omit<SavedGame, "id" | "updatedAt">,
 ): Promise<void> {
   const db = await getDb();
-  await db.put("games", {
-    ...game,
-    id: game.id ?? CURRENT_GAME_ID,
-    updatedAt: Date.now(),
-  });
+  const row = { ...game, updatedAt: Date.now() };
+  await db.put("games", { ...row, id: CURRENT_GAME_ID });
+  // Kept apart, so starting a new game doesn't lose the one to analyze
+  if (game.result && game.history.length > 1) {
+    await db.put("games", { ...row, id: LAST_FINISHED_ID });
+  }
 }
 
 export async function loadCurrentGame(): Promise<SavedGame | undefined> {
@@ -118,9 +124,13 @@ export async function loadCurrentGame(): Promise<SavedGame | undefined> {
   return db.get("games", CURRENT_GAME_ID);
 }
 
-export async function clearCurrentGame(): Promise<void> {
+/** The most recent finished game, or the one in progress if none was finished. */
+export async function loadLastGame(): Promise<SavedGame | undefined> {
   const db = await getDb();
-  await db.delete("games", CURRENT_GAME_ID);
+  const finished = await db.get("games", LAST_FINISHED_ID);
+  if (finished) return finished;
+  const current = await loadCurrentGame();
+  return current?.history.length ? current : undefined;
 }
 
 export async function loadSettings(): Promise<AppSettings> {

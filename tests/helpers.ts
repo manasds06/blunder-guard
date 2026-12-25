@@ -1,0 +1,50 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Put a game in progress into storage, then open /play so the app resumes it. */
+export async function seedGame(page: Page, history: string[], extra: Record<string, unknown> = {}) {
+  await openPlay(page); // creates the database
+  await page.evaluate(
+    async (row) => {
+      const db = await new Promise<IDBDatabase>((ok, no) => {
+        const q = indexedDB.open("blunder-guard");
+        q.onsuccess = () => ok(q.result);
+        q.onerror = () => no(q.error);
+      });
+      await new Promise<void>((ok, no) => {
+        const t = db.transaction("games", "readwrite");
+        t.objectStore("games").put(row);
+        t.oncomplete = () => ok();
+        t.onerror = () => no(t.error);
+      });
+      db.close();
+    },
+    {
+      id: "current", fen: "", pgn: "", history, playerColor: "w", botElo: 800,
+      hintsUsed: 0, updatedAt: Date.now(), ...extra,
+    },
+  );
+  await openPlay(page);
+}
+
+export async function openPlay(page: Page) {
+  await page.goto("/play");
+  await expect(page.getByTestId("game-status")).not.toHaveText(/loading/, { timeout: 30_000 });
+}
+
+export async function drag(page: Page, from: string, to: string) {
+  const at = async (sq: string) => {
+    const b = (await page.locator(`[data-square="${sq}"]`).boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+  const [a, b] = [await at(from), await at(to)];
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, { steps: 6 });
+  await page.mouse.up();
+}
+
+export async function tap(page: Page, ...squares: string[]) {
+  for (const sq of squares) await page.locator(`[data-square="${sq}"]`).click();
+}
+
+export const moves = (page: Page) => page.getByTestId("move-list");

@@ -10,10 +10,9 @@
     "start": "next start",
     "lint": "eslint",
     "test:smoke": "playwright test",
-    "test:unit": "npx tsx --test lib/engine/botLevels.test.ts lib/coach/detector.test.ts lib/puzzles/rating.test.ts lib/engine/human-encoding.test.ts",
+    "test:unit": "tsx --test \"lib/**/*.test.ts\"",
     "copy:ort": "node scripts/copy-ort.mjs",
-    "import:puzzles": "tsx scripts/import-puzzles.ts",
-    "validate:puzzles": "tsx scripts/validate-puzzles.ts"
+    "import:puzzles": "tsx scripts/import-puzzles.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",

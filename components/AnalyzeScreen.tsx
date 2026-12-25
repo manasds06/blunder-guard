@@ -5,16 +5,17 @@ import { Chessboard } from "react-chessboard";
 import { analyzeGame, clampEvalCp } from "@/lib/analysis/analyzer";
 import type { AnalysisResult } from "@/lib/analysis/types";
 import { explainMistake } from "@/lib/coach/explainer";
-import { loadSettings } from "@/lib/storage/local";
-import { loadCurrentGame } from "@/lib/storage/local";
+import { uciToSan } from "@/lib/coach/templates";
+import { loadLastGame as loadSavedGame, loadSettings } from "@/lib/storage/local";
 
 const SAMPLE_PGN = `[Event "Sample"]
-[Result "0-1"]
+[Result "1-0"]
 
-1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 0-1`;
+1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`;
 
 export function AnalyzeScreen() {
   const [pgn, setPgn] = useState("");
+  const [color, setColor] = useState<"w" | "b">("w");
   const [progress, setProgress] = useState({ i: 0, n: 0 });
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -23,14 +24,15 @@ export function AnalyzeScreen() {
   const [explanations, setExplanations] = useState<Record<number, string>>({});
   const [keyLesson, setKeyLesson] = useState<string>();
 
-  async function runAnalysis(sourcePgn: string) {
+  async function runAnalysis(sourcePgn: string, side: "w" | "b") {
     setRunning(true);
+    setProgress({ i: 0, n: 0 });
     setError(undefined);
     setResult(null);
     setKeyLesson(undefined);
     setExplanations({});
     try {
-      const res = await analyzeGame(sourcePgn, (i, n) => setProgress({ i, n }), "w");
+      const res = await analyzeGame(sourcePgn, (i, n) => setProgress({ i, n }), side);
       setResult(res);
       setCursor(Math.max(0, res.moves.length - 1));
 
@@ -50,10 +52,11 @@ export function AnalyzeScreen() {
   }
 
   async function loadLastGame() {
-    const g = await loadCurrentGame();
+    const g = await loadSavedGame();
     if (g?.pgn) {
       setPgn(g.pgn);
-      await runAnalysis(g.pgn);
+      setColor(g.playerColor);
+      await runAnalysis(g.pgn, g.playerColor);
     } else {
       setError("No saved in-app game found. Play one on /play first.");
     }
@@ -69,6 +72,7 @@ export function AnalyzeScreen() {
     () => ({
       id: "analyze-board",
       position: fen === "start" ? undefined : fen,
+      boardOrientation: ((result?.userColor ?? color) === "w" ? "white" : "black") as "white" | "black",
       darkSquareStyle: { backgroundColor: "#3d3d47" },
       lightSquareStyle: { backgroundColor: "#8a8a96" },
       darkSquareNotationStyle: { color: "#8a8a96", fontSize: "11px" },
@@ -82,7 +86,7 @@ export function AnalyzeScreen() {
       },
       allowDragging: false,
     }),
-    [fen],
+    [fen, result, color],
   );
 
   return (
@@ -101,12 +105,30 @@ export function AnalyzeScreen() {
           onChange={(e) => setPgn(e.target.value)}
           data-testid="pgn-input"
         />
+        <div className="flex items-center gap-2 text-sm">
+          <span className="label">I played</span>
+          <div role="radiogroup" aria-label="side you played" className="flex gap-1" data-testid="analyze-color">
+            {(["w", "b"] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={color === c}
+                disabled={running}
+                className={`btn px-3 py-1 ${color === c ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => setColor(c)}
+              >
+                {c === "w" ? "White" : "Black"}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             className="btn btn-primary"
             disabled={running || !pgn.trim()}
-            onClick={() => void runAnalysis(pgn)}
+            onClick={() => void runAnalysis(pgn, color)}
             data-testid="analyze-btn"
           >
             {running ? `Analyzing ${progress.i}/${progress.n}…` : "Analyze"}
@@ -130,6 +152,11 @@ export function AnalyzeScreen() {
             Load sample
           </button>
         </div>
+        {result?.warning && (
+          <p className="text-sm text-[var(--accent)]" data-testid="pgn-warning">
+            {result.warning}
+          </p>
+        )}
         {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
         {running && (
           <div className="h-1 overflow-hidden rounded-full bg-[var(--border)]">
@@ -215,7 +242,8 @@ export function AnalyzeScreen() {
                     </span>
                   </p>
                   <p className="mt-1 text-xs text-[var(--muted)]">
-                    Best: {m.bestMove} · {m.theme}
+                    Best: {uciToSan(m.fenBefore, m.bestMove) ?? "—"}
+                    {m.theme !== "none" ? ` · ${m.theme.replaceAll("_", " ")}` : ""}
                   </p>
                   <button
                     type="button"
@@ -250,7 +278,7 @@ export function AnalyzeScreen() {
                   }`}
                   onClick={() => setCursor(m.ply)}
                 >
-                  {m.ply % 2 === 0 ? `${m.ply / 2 + 1}.` : ""}
+                  {moveNumber(m.fenBefore, m.ply)}
                   {m.san}
                   {m.classification === "BLUNDER"
                     ? "??"
@@ -267,6 +295,13 @@ export function AnalyzeScreen() {
       </aside>
     </div>
   );
+}
+
+/** "12." before White's moves, and "12..." if the game starts with Black to move. */
+function moveNumber(fenBefore: string, ply: number): string {
+  const [, turn, , , , num] = fenBefore.split(" ");
+  if (turn === "w") return `${num}.`;
+  return ply === 0 ? `${num}...` : "";
 }
 
 function EvalGraph({

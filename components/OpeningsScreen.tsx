@@ -1,108 +1,95 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { Chess, type Square } from "chess.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Chess } from "chess.js";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
+import { useTapToMove } from "@/components/useTapToMove";
+import { isLegalMove, playUci } from "@/lib/chess/moves";
 import { REPERTOIRE, type OpeningLine } from "@/lib/openings/repertoire";
-import { scheduleReview } from "@/lib/puzzles/srs";
+import { getDueReviews, scheduleReview } from "@/lib/puzzles/srs";
+
+/** The line's position after its first `ply` moves. */
+function positionAt(line: OpeningLine, ply: number): Chess {
+  const chess = new Chess();
+  for (const uci of line.ucis.slice(0, ply)) playUci(chess, uci);
+  return chess;
+}
+
+/** Black lines start after White's first move. */
+const startPly = (l: OpeningLine) => (l.side === "white" ? 0 : 1);
+
+const startMessage = (l: OpeningLine) =>
+  `You are ${l.side === "white" ? "White" : "Black"} — play the book move`;
 
 export function OpeningsScreen() {
   const [line, setLine] = useState<OpeningLine>(REPERTOIRE[0]!);
-  const [ply, setPly] = useState(0);
-  const [fen, setFen] = useState(() => new Chess().fen());
-  const [message, setMessage] = useState("Play the repertoire move");
+  const [ply, setPly] = useState(startPly(REPERTOIRE[0]!));
+  const [message, setMessage] = useState(startMessage(REPERTOIRE[0]!));
   const [idea, setIdea] = useState<string>();
+  /** A miss anywhere in the run means the line should come back for review */
+  const [missed, setMissed] = useState(false);
+  const [due, setDue] = useState<string[]>([]);
 
-  const chess = useMemo(() => new Chess(), []);
+  const fen = useMemo(() => positionAt(line, ply).fen(), [line, ply]);
+  const done = ply >= line.ucis.length;
+
+  useEffect(() => {
+    void getDueReviews("opening").then(setDue);
+  }, []);
 
   const resetLine = useCallback((l: OpeningLine) => {
     setLine(l);
-    chess.reset();
-    setFen(chess.fen());
-    setPly(0);
+    setPly(startPly(l));
     setIdea(undefined);
-    setMessage(
-      l.side === "white"
-        ? "You are White — play the book move"
-        : "Waiting for White…",
-    );
-    // If black repertoire, auto-play white's first move
-    if (l.side === "black" && l.ucis[0]) {
-      const u = l.ucis[0];
-      chess.move({
-        from: u.slice(0, 2) as Square,
-        to: u.slice(2, 4) as Square,
-        promotion: u[4] as "q" | undefined,
-      });
-      setFen(chess.fen());
-      setPly(1);
-      setMessage("You are Black — play the book move");
-    }
-  }, [chess]);
+    setMissed(false);
+    setMessage(startMessage(l));
+  }, []);
 
-  const onDrop = useCallback(
-    ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
-      if (!targetSquare) return false;
+  const attempt = useCallback(
+    (from: string, to: string): boolean => {
       const expected = line.ucis[ply];
-      if (!expected) return false;
+      // An illegal drop is a slip of the hand, not a wrong answer
+      if (!expected || !isLegalMove(fen, from, to)) return false;
 
-      const played = sourceSquare + targetSquare;
-      const expectedBase = expected.slice(0, 4);
-      if (played !== expectedBase && sourceSquare + targetSquare + "q" !== expected) {
-        setMessage(`Off-book. Expected idea continues with ${expected}.`);
-        void scheduleReview(line.id, "opening", false);
+      const chess = new Chess(fen);
+      const san = playUci(chess, expected).san;
+      if (from + to !== expected.slice(0, 4)) {
+        setMessage(`Off-book. The book move here is ${san} — try it.`);
+        setMissed(true);
         return false;
       }
 
-      try {
-        chess.move({
-          from: sourceSquare as Square,
-          to: targetSquare as Square,
-          promotion: (expected[4] as "q") ?? undefined,
-        });
-      } catch {
-        return false;
-      }
-      setFen(chess.fen());
-      const ideaText =
-        Object.values(line.ideas)[Math.floor(ply / 2)] ??
-        "Develop before attacking.";
-      setIdea(ideaText);
-
-      let next = ply + 1;
-      // Auto-play opponent's repertoire move
-      if (next < line.ucis.length) {
-        const opp = line.ucis[next]!;
-        try {
-          chess.move({
-            from: opp.slice(0, 2) as Square,
-            to: opp.slice(2, 4) as Square,
-            promotion: opp[4] as "q" | undefined,
-          });
-          setFen(chess.fen());
-          next += 1;
-        } catch {
-          // end if illegal
-        }
-      }
+      setIdea(line.ideas[san]);
+      const next = Math.min(ply + 2, line.ucis.length);
       setPly(next);
       if (next >= line.ucis.length) {
-        setMessage("Line complete!");
-        void scheduleReview(line.id, "opening", true);
+        setMessage(missed ? "Line complete — it will come back tomorrow." : "Line complete!");
+        void scheduleReview(line.id, "opening", !missed)
+          .then(() => getDueReviews("opening"))
+          .then(setDue);
       } else {
         setMessage("Good — keep going");
       }
       return true;
     },
-    [chess, line, ply],
+    [fen, line, missed, ply],
   );
+
+  const onDrop = useCallback(
+    ({ sourceSquare, targetSquare }: PieceDropHandlerArgs) =>
+      targetSquare ? attempt(sourceSquare, targetSquare) : false,
+    [attempt],
+  );
+  const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: !done, onMove: attempt });
 
   const options = useMemo(
     () => ({
       id: "opening-board",
       position: fen,
       boardOrientation: line.side,
-      allowDragging: ply < line.ucis.length,
+      allowDragging: !done,
+      squareStyles: tapStyles,
+      onSquareClick,
       darkSquareStyle: { backgroundColor: "#3d3d47" },
       lightSquareStyle: { backgroundColor: "#8a8a96" },
       darkSquareNotationStyle: { color: "#8a8a96", fontSize: "11px" },
@@ -116,7 +103,7 @@ export function OpeningsScreen() {
       },
       onPieceDrop: onDrop,
     }),
-    [fen, line, ply, onDrop],
+    [fen, line, done, onDrop, tapStyles, onSquareClick],
   );
 
   return (
@@ -142,6 +129,11 @@ export function OpeningsScreen() {
             <span className="text-[var(--accent)]">Why this move?</span> {idea}
           </p>
         )}
+        {done && (
+          <button type="button" className="btn btn-primary" onClick={() => resetLine(line)}>
+            Play it again
+          </button>
+        )}
       </div>
       <aside className="flex flex-col gap-1.5">
         <p className="label mb-1.5">lines</p>
@@ -159,6 +151,7 @@ export function OpeningsScreen() {
             <span className="text-[0.8125rem] font-medium">{l.name}</span>
             <span className="mt-0.5 block font-[family-name:var(--font-mono)] text-[0.625rem] uppercase tracking-[0.1em] text-[var(--muted)]">
               {l.side}
+              {due.includes(l.id) && <span className="text-[var(--accent)]"> · due for review</span>}
             </span>
           </button>
         ))}

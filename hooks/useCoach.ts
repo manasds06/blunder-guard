@@ -1,17 +1,23 @@
 /**
  * useCoach — classifies each user move, then auto-explains via LLM (or templates).
  * Pattern: side-effect hook; never blocks the bot's reply.
+ *
+ * Verdicts are stored under the exact line of moves they were given for, and
+ * the feed is DERIVED from the current game. A takeback or new game therefore
+ * drops stale verdicts by itself: their line is no longer part of the game.
  */
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import { analyzeUserMove, type MistakeReport } from "@/lib/coach/detector";
+import { analyzeUserMove } from "@/lib/coach/detector";
 import { explainMistake } from "@/lib/coach/explainer";
 import { getPlayEngine } from "@/lib/engine/stockfish";
 import { loadSettings } from "@/lib/storage/local";
 import type { CoachFeedItem } from "@/components/CoachPanel";
 import type { PlayerColor } from "@/hooks/useChessGame";
+
+const lineKey = (history: string[], ply: number) => history.slice(0, ply + 1).join(" ");
 
 export function useCoach(opts: {
   history: string[];
@@ -19,163 +25,86 @@ export function useCoach(opts: {
   enabled: boolean;
   gameOver: boolean;
 }) {
-  const [items, setItems] = useState<CoachFeedItem[]>([]);
-  const [biggestLesson, setBiggestLesson] = useState<string>();
-  const [latestPly, setLatestPly] = useState<number | null>(null);
-  const analyzedLen = useRef(0);
-  const explainingPlies = useRef(new Set<number>());
+  const { history, playerColor, enabled, gameOver } = opts;
+  const [verdicts, setVerdicts] = useState<Record<string, CoachFeedItem>>({});
+  /** Line of the verdict the player clicked; null = follow the newest */
+  const [selected, setSelected] = useState<string | null>(null);
+  const started = useRef(new Set<string>());
 
-  // Reset on new game (history cleared)
-  useEffect(() => {
-    if (opts.history.length === 0) {
-      setItems([]);
-      setBiggestLesson(undefined);
-      setLatestPly(null);
-      analyzedLen.current = 0;
-      explainingPlies.current.clear();
+  const userLines = useMemo(() => {
+    const first = playerColor === "w" ? 0 : 1;
+    const out: { ply: number; line: string }[] = [];
+    for (let ply = first; ply < history.length; ply += 2) {
+      out.push({ ply, line: lineKey(history, ply) });
     }
-  }, [opts.history.length]);
-
-  const autoExplain = useCallback(async (ply: number, report: MistakeReport) => {
-    if (explainingPlies.current.has(ply)) return;
-    explainingPlies.current.add(ply);
-    setItems((prev) =>
-      prev.map((i) => (i.ply === ply ? { ...i, explaining: true } : i)),
-    );
-    try {
-      const settings = await loadSettings();
-      const result = await explainMistake(report, settings);
-      setItems((prev) =>
-        prev.map((i) =>
-          i.ply === ply
-            ? { ...i, explaining: false, explanation: result.text }
-            : i,
-        ),
-      );
-    } catch {
-      setItems((prev) =>
-        prev.map((i) => (i.ply === ply ? { ...i, explaining: false } : i)),
-      );
-    } finally {
-      explainingPlies.current.delete(ply);
-    }
-  }, []);
+    return out;
+  }, [history, playerColor]);
 
   useEffect(() => {
-    if (!opts.enabled) return;
-    if (opts.history.length <= analyzedLen.current) return;
+    if (!enabled) return;
 
-    let cancelled = false;
-
-    (async () => {
+    async function judge(ply: number, line: string) {
+      const chess = new Chess();
+      for (const san of history.slice(0, ply)) chess.move(san);
       const engine = getPlayEngine();
       await engine.init();
+      const report = await analyzeUserMove(engine, chess.fen(), history[ply]!, 12);
+      setVerdicts((prev) => ({ ...prev, [line]: { ply, report, explaining: true } }));
+      setSelected(null);
+      const result = await explainMistake(report, await loadSettings());
+      setVerdicts((prev) => ({
+        ...prev,
+        [line]: { ply, report, explaining: false, explanation: result.text },
+      }));
+    }
 
-      const chess = new Chess();
-      for (let i = 0; i < analyzedLen.current; i++) {
-        chess.move(opts.history[i]!);
-      }
+    for (const { ply, line } of userLines) {
+      if (started.current.has(line)) continue;
+      started.current.add(line);
+      judge(ply, line).catch((e) => {
+        console.error("Coach analyze failed", e);
+        started.current.delete(line); // try again on the next move
+      });
+    }
+  }, [enabled, history, userLines]);
 
-      for (let i = analyzedLen.current; i < opts.history.length; i++) {
-        const san = opts.history[i]!;
-        const fenBefore = chess.fen();
-        const move = chess.move(san);
-        if (!move) continue;
-
-        if (move.color !== opts.playerColor) {
-          analyzedLen.current = i + 1;
-          continue;
-        }
-
-        try {
-          const report = await analyzeUserMove(engine, fenBefore, san, 12);
-          if (cancelled) return;
-          setItems((prev) => [...prev, { ply: i, report, explaining: true }]);
-          setLatestPly(i);
-          // Auto-explain — no click required
-          void autoExplain(i, report);
-        } catch (e) {
-          console.error("Coach analyze failed", e);
-        }
-        analyzedLen.current = i + 1;
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [opts.history, opts.playerColor, opts.enabled, autoExplain]);
-
-  const onExplain = useCallback(
-    async (ply: number) => {
-      const item = items.find((i) => i.ply === ply);
-      if (!item) return;
-      setLatestPly(ply);
-      if (item.explanation && !item.explaining) return;
-      await autoExplain(ply, item.report);
-    },
-    [items, autoExplain],
+  const items = useMemo(
+    () => userLines.flatMap(({ line }) => verdicts[line] ?? []),
+    [userLines, verdicts],
   );
 
-  const lessonStarted = useRef(false);
-  useEffect(() => {
-    if (!opts.gameOver) {
-      lessonStarted.current = false;
-      return;
-    }
-    if (lessonStarted.current || items.length === 0) return;
-    lessonStarted.current = true;
-    const worst = items
-      .filter(
-        (i) =>
-          i.report.classification === "BLUNDER" ||
-          i.report.classification === "MISTAKE",
-      )
-      .sort((a, b) => a.report.swingCp - b.report.swingCp)[0];
-    if (!worst) {
-      setBiggestLesson(
-        "Solid game — few big mistakes. Keep running the Blunder Check.",
-      );
-      return;
-    }
-    void (async () => {
-      if (worst.explanation) {
-        setBiggestLesson(worst.explanation);
-        return;
-      }
-      const settings = await loadSettings();
-      const result = await explainMistake(worst.report, settings);
-      setBiggestLesson(result.text);
-      setItems((prev) =>
-        prev.map((i) =>
-          i.ply === worst.ply ? { ...i, explanation: result.text } : i,
-        ),
-      );
-    })();
-  }, [opts.gameOver, items]);
-
   const latestItem =
-    latestPly == null
-      ? undefined
-      : items.find((i) => i.ply === latestPly);
+    userLines.some((u) => u.line === selected) && selected !== null
+      ? verdicts[selected]
+      : items.at(-1);
 
+  const count = (c: string) => items.filter((i) => i.report.classification === c).length;
   const summary = {
-    blunders: items.filter((i) => i.report.classification === "BLUNDER").length,
-    mistakes: items.filter((i) => i.report.classification === "MISTAKE").length,
-    inaccuracies: items.filter((i) => i.report.classification === "INACCURACY")
-      .length,
-    best: items.filter((i) => i.report.classification === "BEST").length,
+    blunders: count("BLUNDER"),
+    mistakes: count("MISTAKE"),
+    inaccuracies: count("INACCURACY"),
+    best: count("BEST"),
   };
+
+  const worst = items
+    .filter((i) => ["BLUNDER", "MISTAKE"].includes(i.report.classification))
+    .sort((a, b) => a.report.swingCp - b.report.swingCp)[0];
+  /** Every one of the player's moves has a verdict */
+  const settled = items.length === userLines.length;
+  let biggestLesson: string | undefined;
+  if (gameOver && settled && items.length > 0) {
+    biggestLesson = worst
+      ? worst.explanation
+      : "Solid game — no big mistakes. Keep running the Blunder Check.";
+  }
 
   return {
     items,
-    onExplain,
     summary,
+    settled,
     biggestLesson,
-    latestPly,
+    latestPly: latestItem?.ply ?? null,
     latestItem,
-    setLatestPly,
+    select: (ply: number) => setSelected(lineKey(history, ply)),
   };
 }
-
-export type { MistakeReport };

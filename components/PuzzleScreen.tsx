@@ -1,28 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Chess, type Square } from "chess.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Chess } from "chess.js";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
-import type { PuzzleRecord } from "@/lib/puzzles/bank";
-import { CURATED_THEMES } from "@/lib/puzzles/bank";
-import {
-  getPuzzleMeta,
-  parsePuzzleLine,
-  recordAttempt,
-  selectPuzzle,
-} from "@/lib/puzzles/session";
+import { PromotionPicker } from "@/components/PromotionPicker";
+import { useTapToMove } from "@/components/useTapToMove";
+import { isLegalMove, isPromotion, playUci, type PromotionPiece } from "@/lib/chess/moves";
+import { CURATED_THEMES, type PuzzleRecord } from "@/lib/puzzles/bank";
+import { isSolution } from "@/lib/puzzles/progress";
+import { getPuzzleMeta, recordAttempt, selectPuzzle } from "@/lib/puzzles/session";
 import { explainMistake } from "@/lib/coach/explainer";
+import { uciToSan } from "@/lib/coach/templates";
 import type { MistakeReport } from "@/lib/coach/detector";
 import { loadSettings } from "@/lib/storage/local";
 
-type Phase = "loading" | "playing" | "failed" | "solved";
+type Phase = "loading" | "playing" | "failed" | "solved" | "empty" | "error";
+
+/** Pause before the opponent's reply, so both moves can be seen. */
+const REPLY_MS = 350;
 
 export function PuzzleScreen() {
   const [pool, setPool] = useState<PuzzleRecord[]>([]);
   const [puzzle, setPuzzle] = useState<PuzzleRecord | null>(null);
   const [fen, setFen] = useState(() => new Chess().fen());
-  const [orientation, setOrientation] = useState<"white" | "black">("white");
-  const [solution, setSolution] = useState<string[]>([]);
+  /** Index into the solution of the solver's next move */
   const [solIndex, setSolIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [streak, setStreak] = useState(0);
@@ -33,11 +34,16 @@ export function PuzzleScreen() {
   const [themeFilter, setThemeFilter] = useState<string[]>([]);
   const [explanation, setExplanation] = useState<string>();
   const [sessionStreak, setSessionStreak] = useState(0);
+  const [wrongSan, setWrongSan] = useState<string>();
+  const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null);
+  /** The pending opponent reply; cleared when another puzzle starts */
+  const replyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const chessRef = useMemo(() => ({ current: new Chess() }), []);
+  const solution = useMemo(() => puzzle?.moves.split(" ") ?? [], [puzzle]);
+  const orientation = puzzle?.fen.split(" ")[1] === "b" ? "black" : "white";
+  const solversTurn = fen.split(" ")[1] === orientation[0];
 
-  const loadMeta = useCallback(async () => {
-    const meta = await getPuzzleMeta();
+  const showMeta = useCallback((meta: Awaited<ReturnType<typeof getPuzzleMeta>>) => {
     setRating(meta.puzzleRating);
     setDailyCount(meta.dailyCount);
     setDailyGoal(meta.dailyGoal);
@@ -45,214 +51,156 @@ export function PuzzleScreen() {
   }, []);
 
   const startPuzzle = useCallback(
-    async (puzzles: PuzzleRecord[], userRating: number) => {
+    async (puzzles: PuzzleRecord[], userRating: number, themes: string[] = []) => {
+      clearTimeout(replyTimer.current);
+      const selected = await selectPuzzle({ puzzles, userRating, themes });
       setExplanation(undefined);
-      const selected = await selectPuzzle({
-        puzzles,
-        userRating,
-        themes: themeFilter.length ? themeFilter : undefined,
-        practiceMode,
-      });
+      setWrongSan(undefined);
+      setPromoting(null);
       if (!selected) {
-        setPhase("loading");
+        setPuzzle(null);
+        setPhase("empty");
         return;
       }
-      const { setupUci, solutionUcis } = parsePuzzleLine(selected);
-      const chess = new Chess(selected.fen);
-      if (setupUci) {
-        const from = setupUci.slice(0, 2) as Square;
-        const to = setupUci.slice(2, 4) as Square;
-        const promotion = setupUci[4] as "q" | "r" | "b" | "n" | undefined;
-        chess.move({ from, to, promotion });
-      }
-      chessRef.current = chess;
       setPuzzle(selected);
-      setFen(chess.fen());
-      setOrientation(chess.turn() === "w" ? "white" : "black");
-      setSolution(solutionUcis);
+      setFen(selected.fen);
       setSolIndex(0);
       setPhase("playing");
     },
-    [chessRef, practiceMode, themeFilter],
+    [],
   );
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
-      await loadMeta();
-      const res = await fetch("/api/puzzles");
-      const data = (await res.json()) as { puzzles: PuzzleRecord[] };
-      setPool(data.puzzles);
-      const meta = await getPuzzleMeta();
-      await startPuzzle(data.puzzles, meta.puzzleRating);
+      try {
+        const meta = await getPuzzleMeta();
+        const res = await fetch("/api/puzzles");
+        if (!res.ok) throw new Error(`puzzles: ${res.status}`);
+        const data = (await res.json()) as { puzzles: PuzzleRecord[] };
+        if (cancelled) return;
+        showMeta(meta);
+        setPool(data.puzzles);
+        await startPuzzle(data.puzzles, meta.puzzleRating);
+      } catch (e) {
+        console.error("Could not load puzzles", e);
+        if (!cancelled) setPhase("error");
+      }
     })();
-  }, [loadMeta, startPuzzle]);
+    return () => {
+      cancelled = true;
+      clearTimeout(replyTimer.current);
+    };
+  }, [showMeta, startPuzzle]);
 
-  const fail = useCallback(async () => {
-    if (!puzzle) return;
-    setPhase("failed");
-    setSessionStreak(0);
-    // Show solution continuation on board
-    const chess = new Chess(puzzle.fen);
-    const { setupUci, solutionUcis } = parsePuzzleLine(puzzle);
-    if (setupUci) {
-      chess.move({
-        from: setupUci.slice(0, 2) as Square,
-        to: setupUci.slice(2, 4) as Square,
-        promotion: setupUci[4] as "q" | undefined,
-      });
-    }
-    for (const uci of solutionUcis) {
-      chess.move({
-        from: uci.slice(0, 2) as Square,
-        to: uci.slice(2, 4) as Square,
-        promotion: uci[4] as "q" | undefined,
-      });
-    }
-    chessRef.current = chess;
-    setFen(chess.fen());
-    const meta = await recordAttempt(puzzle, false, practiceMode);
-    setRating(meta.puzzleRating);
-    setDailyCount(meta.dailyCount);
-    setStreak(meta.streak);
-  }, [chessRef, practiceMode, puzzle]);
+  const finish = useCallback(
+    async (p: PuzzleRecord, solved: boolean) => {
+      setPhase(solved ? "solved" : "failed");
+      setSessionStreak((s) => (solved ? s + 1 : 0));
+      showMeta(await recordAttempt(p, solved, practiceMode));
+    },
+    [practiceMode, showMeta],
+  );
 
-  const onDrop = useCallback(
-    ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
-      if (!targetSquare || phase !== "playing" || !puzzle) return false;
+  const attempt = useCallback(
+    (from: string, to: string, promotion?: PromotionPiece): boolean => {
       const expected = solution[solIndex];
-      if (!expected) return false;
-      const played =
-        sourceSquare +
-        targetSquare +
-        /* default queen promo */ "";
-      const chess = chessRef.current;
-      const legal = chess.moves({ verbose: true }).find(
-        (m) => m.from === sourceSquare && m.to === targetSquare,
-      );
-      if (!legal) return false;
+      if (phase !== "playing" || !puzzle || !expected || !solversTurn) return false;
+      if (!isLegalMove(fen, from, to)) return false;
+      if (!promotion && isPromotion(fen, from, to)) {
+        setPromoting({ from, to });
+        return false;
+      }
+      const played = from + to + (promotion ?? "");
+      const chess = new Chess(fen);
 
-      const playedUci = legal.from + legal.to + (legal.promotion ?? "");
-      const expectedBase = expected.slice(0, 4);
-      const ok =
-        playedUci === expected ||
-        playedUci.startsWith(expectedBase) ||
-        // Accept alternate mates
-        (() => {
-          try {
-            const probe = new Chess(chess.fen());
-            probe.move({
-              from: sourceSquare as Square,
-              to: targetSquare as Square,
-              promotion: (legal.promotion as "q") ?? "q",
-            });
-            return probe.isCheckmate() && expected.length >= 4;
-          } catch {
-            return false;
-          }
-        })();
-
-      if (!ok) {
-        void fail();
+      if (!isSolution(fen, expected, played)) {
+        setWrongSan(playUci(chess, played).san);
+        // Show the position after the whole solution
+        const end = new Chess(puzzle.fen);
+        for (const uci of solution) playUci(end, uci);
+        setFen(end.fen());
+        void finish(puzzle, false);
         return false;
       }
 
-      chess.move({
-        from: sourceSquare as Square,
-        to: targetSquare as Square,
-        promotion: (legal.promotion as "q") ?? undefined,
-      });
+      playUci(chess, played);
       setFen(chess.fen());
-
-      const nextIdx = solIndex + 1;
-      // Opponent auto-plays next solution ply if any
-      if (nextIdx < solution.length) {
-        const reply = solution[nextIdx]!;
-        // If this index is opponent's move in the line, play it
-        // solution array is only solver moves when we parsed with setup —
-        // actually solutionUcis is ALL remaining including opponent replies interleaved.
-        // Lichess: after setup, moves alternate solver/opponent.
-        // Our parsePuzzleLine returns moves.slice(1) which includes both sides.
-        // Solver plays even indices of solutionUcis (0,2,4…); opponent 1,3,5…
+      const reply = solution[solIndex + 1];
+      if (!reply || chess.isGameOver()) {
+        void finish(puzzle, true);
+        return true;
       }
-
-      // Advance: play opponent reply if present
-      let idx = solIndex + 1;
-      if (idx < solution.length) {
-        // Check whose turn — if not solver orientation side, auto-play
-        const solverColor = orientation === "white" ? "w" : "b";
-        if (chess.turn() !== solverColor && solution[idx]) {
-          const uci = solution[idx]!;
-          chess.move({
-            from: uci.slice(0, 2) as Square,
-            to: uci.slice(2, 4) as Square,
-            promotion: uci[4] as "q" | undefined,
-          });
-          setFen(chess.fen());
-          idx += 1;
-        }
-      }
-
-      if (idx >= solution.length) {
-        setPhase("solved");
-        setSessionStreak((s) => s + 1);
-        void recordAttempt(puzzle, true, practiceMode).then((meta) => {
-          setRating(meta.puzzleRating);
-          setDailyCount(meta.dailyCount);
-          setStreak(meta.streak);
-        });
-      } else {
-        setSolIndex(idx);
-      }
+      replyTimer.current = setTimeout(() => {
+        playUci(chess, reply);
+        setFen(chess.fen());
+        setSolIndex(solIndex + 2);
+      }, REPLY_MS);
       return true;
     },
-    [
-      chessRef,
-      fail,
-      orientation,
-      phase,
-      practiceMode,
-      puzzle,
-      solIndex,
-      solution,
-    ],
+    [fen, finish, phase, puzzle, solIndex, solution, solversTurn],
   );
 
+  const onDrop = useCallback(
+    ({ sourceSquare, targetSquare }: PieceDropHandlerArgs) =>
+      targetSquare ? attempt(sourceSquare, targetSquare) : false,
+    [attempt],
+  );
+  const canMove = phase === "playing" && solversTurn;
+  const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: canMove, onMove: attempt });
+
   const next = useCallback(() => {
-    void startPuzzle(pool, rating);
-  }, [pool, rating, startPuzzle]);
+    void startPuzzle(pool, rating, themeFilter);
+  }, [pool, rating, startPuzzle, themeFilter]);
+
+  const solutionSan = useMemo(() => {
+    if (!puzzle) return "";
+    const chess = new Chess(puzzle.fen);
+    return solution.map((uci) => playUci(chess, uci).san).join(" ");
+  }, [puzzle, solution]);
+  const themesInPool = useMemo(
+    () => CURATED_THEMES.filter((t) => pool.some((p) => p.themes.includes(t))),
+    [pool],
+  );
 
   const explainFail = useCallback(async () => {
-    if (!puzzle) return;
-    const { solutionUcis } = parsePuzzleLine(puzzle);
-    const best = solutionUcis[0] ?? "";
+    if (!puzzle || !wrongSan) return;
+    const best = solution[0]!;
+    const mate = puzzle.themes.some((t) => t.startsWith("mateIn"));
     const report: MistakeReport = {
       classification: "MISTAKE",
       swingCp: -200,
-      theme:
-        puzzle.themes.includes("hangingPiece")
-          ? "hung_piece"
-          : puzzle.themes.includes("backRankMate")
-            ? "back_rank"
-            : "missed_capture",
+      theme: mate ? "missed_mate" : puzzle.themes.includes("hangingPiece") ? "missed_capture" : "none",
       bestMove: best,
-      bestLine: solutionUcis,
-      evalBefore: { bestLine: solutionUcis, depth: 1 },
+      bestLine: solution,
+      evalBefore: { bestLine: solution, depth: 1 },
       evalAfter: { bestLine: [], depth: 1 },
-      san: best,
+      san: wrongSan,
       fenBefore: puzzle.fen,
-      fenAfter: fen,
+      fenAfter: puzzle.fen,
     };
-    const settings = await loadSettings();
-    const result = await explainMistake(report, settings);
+    // Coach text compares two moves in one position, so it only fits a miss
+    // on the first move; later on, name the move that was needed instead.
+    if (solIndex > 0) {
+      const chess = new Chess(puzzle.fen);
+      for (const uci of solution.slice(0, solIndex)) playUci(chess, uci);
+      setExplanation(
+        `You found the start of it. After ${chess.history().join(" ")}, the move was ${uciToSan(chess.fen(), solution[solIndex]!)}, not ${wrongSan}. Look for the follow-up before you play the first move.`,
+      );
+      return;
+    }
+    const result = await explainMistake(report, await loadSettings());
     setExplanation(result.text);
-  }, [fen, puzzle]);
+  }, [puzzle, solIndex, solution, wrongSan]);
 
   const boardOptions = useMemo(
     () => ({
       id: "puzzle-board",
       position: fen,
-      boardOrientation: orientation,
-      allowDragging: phase === "playing",
+      boardOrientation: orientation as "white" | "black",
+      allowDragging: canMove,
+      squareStyles: tapStyles,
+      onSquareClick,
       darkSquareStyle: { backgroundColor: "#3d3d47" },
       lightSquareStyle: { backgroundColor: "#8a8a96" },
       darkSquareNotationStyle: { color: "#8a8a96", fontSize: "11px" },
@@ -266,7 +214,7 @@ export function PuzzleScreen() {
       },
       onPieceDrop: onDrop,
     }),
-    [fen, orientation, phase, onDrop],
+    [fen, orientation, canMove, onDrop, tapStyles, onSquareClick],
   );
 
   function toggleTheme(t: string) {
@@ -301,7 +249,7 @@ export function PuzzleScreen() {
           ))}
         </div>
         <p className="w-full max-w-[520px] text-right font-[family-name:var(--font-mono)] text-[0.6875rem] text-[var(--muted)]">
-          {orientation} to move
+          {puzzle ? `${orientation} to move` : ""}
         </p>
         <div className="w-full max-w-[520px] aspect-square">
           <Chessboard options={boardOptions} />
@@ -317,9 +265,11 @@ export function PuzzleScreen() {
           data-testid="puzzle-status"
         >
           {phase === "loading" && "loading puzzle…"}
-          {phase === "playing" && "find the best move"}
-          {phase === "solved" && "solved"}
-          {phase === "failed" && "incorrect — solution shown"}
+          {phase === "playing" && (solIndex > 0 ? "correct — keep going" : "find the best move")}
+          {phase === "solved" && `solved — ${solutionSan}`}
+          {phase === "failed" && `${wrongSan} is incorrect — solution: ${solutionSan}`}
+          {phase === "empty" && "no puzzles have those themes"}
+          {phase === "error" && "couldn't load puzzles — reload the page to try again"}
         </p>
         {(phase === "solved" || phase === "failed") && (
           <div className="flex gap-2">
@@ -352,7 +302,7 @@ export function PuzzleScreen() {
       <aside className="flex flex-col gap-4">
         <div className="card p-4 text-sm">
           <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-            <span className="text-[0.8125rem]">Practice by theme</span>
+            <span className="text-[0.8125rem]">Practice (unrated)</span>
             <input
               type="checkbox"
               className="h-3.5 w-3.5 accent-[var(--accent)]"
@@ -362,7 +312,7 @@ export function PuzzleScreen() {
           </label>
           <p className="label mb-2">themes</p>
           <div className="flex flex-wrap gap-1.5">
-            {CURATED_THEMES.map((t) => (
+            {themesInPool.map((t) => (
               <button
                 key={t}
                 type="button"
@@ -380,23 +330,34 @@ export function PuzzleScreen() {
           <button
             type="button"
             className="btn btn-ghost mt-3 w-full text-xs"
-            onClick={() => void startPuzzle(pool, rating)}
+            onClick={next}
+            disabled={pool.length === 0}
           >
-            Apply filters
+            {phase === "playing" ? "Skip to a new puzzle" : "New puzzle"}
           </button>
         </div>
         {puzzle && (
           <div className="card p-4">
             <p className="label">current puzzle</p>
             <p className="mt-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)]/80">
-              {puzzle.id} · {puzzle.rating} elo
+              {puzzle.rating} elo
             </p>
+            {/* The theme gives the answer away, so it waits for the attempt */}
             <p className="mt-1 text-xs text-[var(--muted)]">
-              {puzzle.themes.join(", ")}
+              {phase === "playing" ? "theme shown after you answer" : puzzle.themes.join(", ")}
             </p>
           </div>
         )}
       </aside>
+
+      <PromotionPicker
+        open={promoting !== null}
+        onCancel={() => setPromoting(null)}
+        onPick={(piece) => {
+          if (promoting) attempt(promoting.from, promoting.to, piece);
+          setPromoting(null);
+        }}
+      />
     </div>
   );
 }

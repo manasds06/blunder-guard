@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 
+import { useTapToMove } from "@/components/useTapToMove";
+
 type Props = {
   fen: string;
   orientation: "white" | "black";
@@ -24,14 +26,19 @@ export function GameBoard({
   hintArrow,
   onMove,
 }: Props) {
+  const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: allowMoves, onMove });
+
   const squareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
     if (lastMove) {
       styles[lastMove.from] = { backgroundColor: "rgba(223, 169, 63, 0.28)" };
       styles[lastMove.to] = { backgroundColor: "rgba(223, 169, 63, 0.45)" };
     }
+    for (const [square, style] of Object.entries(tapStyles)) {
+      styles[square] = { ...styles[square], ...style };
+    }
     return styles;
-  }, [lastMove]);
+  }, [lastMove, tapStyles]);
 
   const arrows = useMemo(() => {
     if (!hintArrow) return [];
@@ -51,6 +58,7 @@ export function GameBoard({
       boardOrientation: orientation,
       allowDragging: allowMoves,
       squareStyles,
+      onSquareClick,
       arrows,
       allowDrawingArrows: false,
       // Graphite board — matches the app's near-black surfaces
@@ -74,7 +82,7 @@ export function GameBoard({
         return onMove(sourceSquare, targetSquare);
       },
     }),
-    [fen, orientation, allowMoves, squareStyles, arrows, onMove],
+    [fen, orientation, allowMoves, squareStyles, arrows, onMove, onSquareClick],
   );
 
   return (

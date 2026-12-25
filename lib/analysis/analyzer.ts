@@ -5,6 +5,7 @@
 import { Chess } from "chess.js";
 import { analyzeUserMove, type MistakeReport } from "@/lib/coach/detector";
 import { StockfishProvider } from "@/lib/engine/stockfish";
+import { parsePgn } from "./pgn";
 import type { AnalyzedMove, AnalysisResult } from "./types";
 
 /** Clamp eval for graphs: mates and huge scores → ±500 cp (±5 pawns). */
@@ -28,64 +29,19 @@ function whitePerspectiveFromEval(
   return clampEvalCp(whiteToMove ? cp : -cp);
 }
 
-/** Strip Chess.com clock/comments that make chess.js picky. */
-export function sanitizePgn(pgn: string): string {
-  return pgn
-    .replace(/\{[^}]*\}/g, " ")
-    .replace(/\([^)]*\)/g, " ")
-    .replace(/\$\d+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function historyFromPgn(pgn: string): string[] {
-  const clean = sanitizePgn(pgn);
-  const chess = new Chess();
-  try {
-    chess.loadPgn(clean, { strict: false });
-    const h = chess.history();
-    if (h.length > 0) return h;
-  } catch {
-    // fall through
-  }
-
-  chess.reset();
-  const tokens = clean
-    .replace(/\[.*?\]/g, " ")
-    .replace(/\d+\.(\.\.)?/g, " ")
-    .split(/\s+/)
-    .filter(
-      (t) =>
-        t &&
-        !["1-0", "0-1", "1/2-1/2", "*"].includes(t) &&
-        !t.startsWith("["),
-    );
-  for (const san of tokens) {
-    try {
-      chess.move(san);
-    } catch {
-      break;
-    }
-  }
-  return chess.history();
-}
-
 export async function analyzeGame(
   pgn: string,
   onProgress?: (i: number, n: number) => void,
   userColor: "w" | "b" = "w",
 ): Promise<AnalysisResult> {
-  const history = historyFromPgn(pgn);
-  if (history.length === 0) {
-    throw new Error("Could not parse PGN — paste a valid game.");
-  }
+  const { startFen, moves: history, warning } = parsePgn(pgn);
 
   const engine = new StockfishProvider();
   await engine.init();
 
   const moves: AnalyzedMove[] = [];
   const userReports: MistakeReport[] = [];
-  const replay = new Chess();
+  const replay = new Chess(startFen);
 
   try {
     for (let i = 0; i < history.length; i++) {
@@ -148,6 +104,7 @@ export async function analyzeGame(
     moves,
     topMistakes,
     accuracy,
-    pgn: sanitizePgn(pgn),
+    userColor,
+    warning,
   };
 }

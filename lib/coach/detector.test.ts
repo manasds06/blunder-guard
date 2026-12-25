@@ -140,3 +140,53 @@ describe("LLM output guard", () => {
     assert.deepEqual(inventedMoves("Next time play Bxf7+ or Qh5.", report), ["Bxf7", "Qh5"]);
   });
 });
+
+// ── Regression: verdicts in decided positions, and mislabelled "hung" pieces ──
+import { moveSwing, quickBlunderCheck } from "./detector";
+
+describe("moveSwing", () => {
+  const w = "4k3/8/8/8/8/8/8/QQ2K3 w - - 0 1";
+  const b = "4k3/8/8/8/8/8/8/1Q2K3 b - - 0 1";
+  const ev = (x: Partial<Evaluation>): Evaluation => ({ bestLine: [], depth: 12, ...x });
+  it("does not call +15 to +12 a blunder", () => {
+    assert.equal(moveSwing(ev({ cp: 1500 }), w, ev({ cp: -1200 }), b), 0);
+  });
+  it("does not report a missed mate as 90+ pawns", () => {
+    assert.equal(moveSwing(ev({ mate: 2 }), w, ev({ cp: -850 }), b), -150);
+  });
+  it("always flags walking into mate, even when already losing badly", () => {
+    assert.ok(moveSwing(ev({ cp: -950 }), w, ev({ mate: 1 }), b) <= -300);
+    assert.equal(moveSwing(ev({ mate: -3 }), w, ev({ mate: 2 }), b), 0);
+  });
+  it("gives checkmate no penalty", () => {
+    assert.ok(moveSwing(ev({ mate: 1 }), w, ev({ mate: 0 }), b) >= 0);
+  });
+});
+
+describe("hung_piece theme", () => {
+  it("does not call a defended piece hung", async () => {
+    // 1.e4 e5 2.Nf3 Nc6 3.d4: the d4 pawn is attacked twice and defended twice
+    const before = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+    const after = "r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3";
+    const engine = fakeEngine({
+      [before]: { bestLine: ["f1b5"], depth: 12, cp: 100 },
+      [after]: { bestLine: ["e5d4"], depth: 12, cp: 0 },
+    });
+    assert.equal((await analyzeUserMove(engine, before, "d4")).theme, "none");
+  });
+});
+
+describe("quickBlunderCheck", () => {
+  it("checks the promotion piece the player picked", async () => {
+    const before = "8/P6k/8/8/8/8/8/K7 w - - 0 1";
+    const seen: string[] = [];
+    const engine = {
+      evaluate: async (fen: string) => {
+        seen.push(fen);
+        return { bestLine: [], depth: 8, cp: 0 };
+      },
+    } as unknown as EngineProvider;
+    await quickBlunderCheck(engine, before, "a7", "a8", "n");
+    assert.ok(seen[1]!.startsWith("N7/"));
+  });
+});

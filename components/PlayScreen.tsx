@@ -15,24 +15,32 @@ import { useCoach } from "@/hooks/useCoach";
 import { quickBlunderCheck } from "@/lib/coach/detector";
 import { getPlayEngine } from "@/lib/engine/stockfish";
 import { getPersonality } from "@/lib/engine/personalities";
+import type { MistakeReport } from "@/lib/coach/detector";
+import { PromotionPicker } from "@/components/PromotionPicker";
+import { isLegalMove, isPromotion, type PromotionPiece } from "@/lib/chess/moves";
+import { recordGameStat } from "@/lib/stats/aggregate";
+import { gameResult, resultText } from "@/lib/stats/result";
 import type { LlmProviderId } from "@/lib/llm/provider";
 
 const TABS = ["coach", "moves", "opponent", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
-function botStatusText(engineReady: boolean, status: GameStatus): string {
+function botStatusText(
+  engineReady: boolean,
+  status: GameStatus,
+  botError: boolean,
+  result: string,
+): string {
   if (!engineReady) return "loading engine…";
+  if (botError) return "engine error — try a takeback";
   switch (status) {
     case "thinking":
       return "thinking";
     case "checkmate":
-      return "checkmate";
     case "stalemate":
-      return "stalemate";
     case "draw":
-      return "draw";
     case "resigned":
-      return "resigned";
+      return result;
     default:
       return "ready";
   }
@@ -58,54 +66,70 @@ export function PlayScreen() {
   const [pendingMove, setPendingMove] = useState<{
     from: string;
     to: string;
+    promotion?: PromotionPiece;
   } | null>(null);
+  const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null);
   const [checking, setChecking] = useState(false);
-  const [availableLlms, setAvailableLlms] = useState<LlmProviderId[]>([
-    "ollama",
-    "claude",
-    "gemini",
-  ]);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [bestMoveShown, setBestMoveShown] = useState(false);
+  const [availableLlms, setAvailableLlms] = useState<LlmProviderId[]>([]);
+  /** The verdict whose banner was closed; a newer verdict shows again */
+  const [dismissed, setDismissed] = useState<MistakeReport | null>(null);
+  const bestMoveShown = game.coachReviewActive;
   const checkGen = useRef(0);
 
   useEffect(() => {
     void fetch("/api/coach")
       .then((r) => r.json())
       .then((d: { available?: LlmProviderId[] }) => {
-        if (d.available?.length) setAvailableLlms(d.available);
+        setAvailableLlms(d.available ?? []);
       })
       .catch(() => undefined);
   }, []);
 
-  // New coach verdict → show banner again
-  useEffect(() => {
-    if (coach.latestPly != null) {
-      setBannerDismissed(false);
-      setBestMoveShown(false);
-      game.clearCoachReview();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coach.latestPly]);
-
   const latest = coach.latestItem;
-  const showBanner = !bannerDismissed && (latest != null || gameOver);
+  const showBanner = latest != null && latest.report !== dismissed;
+
+  // A new verdict closes the "best move" view of an older one
+  const { clearCoachReview } = game;
+  useEffect(() => {
+    clearCoachReview();
+  }, [coach.latestPly, clearCoachReview]);
+
+  // Save the result, updating the blunder count as the last verdicts arrive.
+  // Keyed by game, so this can run many times without counting it twice.
+  const { gameId, botElo, status, liveFen, playerColor, history } = game;
+  const { blunders } = coach.summary;
+  useEffect(() => {
+    const result = gameResult(status, liveFen, playerColor);
+    if (!result || history.length < 2) return;
+    void recordGameStat({ id: gameId, result, botElo, blunders, date: Date.now() });
+  }, [gameId, status, liveFen, playerColor, history.length, botElo, blunders]);
+
+  /** Forget a move that is still being checked: its position is going away. */
+  const cancelPending = useCallback(() => {
+    checkGen.current++;
+    setChecking(false);
+    setPendingMove(null);
+    setPromoting(null);
+  }, []);
 
   const commitMove = useCallback(
-    (from: string, to: string) => {
+    (from: string, to: string, promotion?: PromotionPiece) => {
       game.clearHint();
-      setBestMoveShown(false);
-      return game.makeMove(from, to);
+      return game.makeMove(from, to, promotion);
     },
     [game],
   );
 
   const onMove = useCallback(
-    (from: string, to: string) => {
-      if (!game.isPlayersTurn) return false;
+    (from: string, to: string, promotion?: PromotionPiece) => {
+      if (!game.isPlayersTurn || !isLegalMove(game.liveFen, from, to)) return false;
+      if (!promotion && isPromotion(game.liveFen, from, to)) {
+        setPromoting({ from, to });
+        return false;
+      }
 
       if (!blunderCheckOn) {
-        return commitMove(from, to);
+        return commitMove(from, to, promotion);
       }
 
       const gen = ++checkGen.current;
@@ -120,15 +144,16 @@ export function PlayScreen() {
             game.liveFen,
             from,
             to,
+            promotion,
           );
           if (gen !== checkGen.current) return;
           if (result.warn) {
-            setPendingMove({ from, to });
+            setPendingMove({ from, to, promotion });
           } else {
-            commitMove(from, to);
+            commitMove(from, to, promotion);
           }
         } catch {
-          if (gen === checkGen.current) commitMove(from, to);
+          if (gen === checkGen.current) commitMove(from, to, promotion);
         } finally {
           if (gen === checkGen.current) setChecking(false);
         }
@@ -145,6 +170,11 @@ export function PlayScreen() {
         Loading game…
       </div>
     );
+  }
+
+  function leaving(action: () => void) {
+    cancelPending();
+    action();
   }
 
   const persona = game.personalityId
@@ -174,11 +204,10 @@ export function PlayScreen() {
           report={showBanner ? latest?.report : undefined}
           explanation={
             showBanner
-              ? (latest?.explanation ??
-                (gameOver && !latest ? coach.biggestLesson : undefined))
+              ? latest?.explanation
               : undefined
           }
-          loading={Boolean(latest?.explaining)}
+          loading={showBanner && Boolean(latest?.explaining)}
           bestMoveShown={bestMoveShown}
           onShowBestMove={
             latest?.report.bestMove
@@ -187,15 +216,13 @@ export function PlayScreen() {
                     latest.report.fenBefore,
                     latest.report.bestMove,
                   );
-                  setBestMoveShown(true);
                 }
               : undefined
           }
           onDismiss={
             showBanner
               ? () => {
-                  setBannerDismissed(true);
-                  setBestMoveShown(false);
+                  setDismissed(latest?.report ?? null);
                   game.clearCoachReview();
                 }
               : undefined
@@ -205,10 +232,7 @@ export function PlayScreen() {
           <button
             type="button"
             className="font-[family-name:var(--font-mono)] text-[0.6875rem] uppercase tracking-[0.1em] text-[var(--accent)] hover:underline"
-            onClick={() => {
-              game.clearCoachReview();
-              setBestMoveShown(false);
-            }}
+            onClick={game.clearCoachReview}
           >
             ← back to live position
           </button>
@@ -221,7 +245,14 @@ export function PlayScreen() {
           initial={botName.slice(0, 1)}
           active={game.status === "thinking"}
           thinking={game.status === "thinking"}
-          statusText={botStatusText(game.engineReady, game.status)}
+          statusText={botStatusText(
+            game.engineReady,
+            game.status,
+            game.botError,
+            gameOver
+              ? resultText(game.status, game.liveFen, game.playerColor, game.history)
+              : "",
+          )}
           statusTestId="game-status"
         />
 
@@ -250,9 +281,9 @@ export function PlayScreen() {
           <ActionBar
             status={game.status}
             hintsRemaining={game.hintsRemaining}
-            onNewGame={() => void game.newGame()}
-            onResign={game.resign}
-            onTakeback={game.takeback}
+            onNewGame={() => leaving(() => game.newGame())}
+            onResign={() => leaving(game.resign)}
+            onTakeback={() => leaving(game.takeback)}
             onHint={() => void game.requestHint()}
           />
         </div>
@@ -293,12 +324,12 @@ export function PlayScreen() {
                 items={coach.items}
                 activePly={coach.latestPly}
                 onSelect={(ply) => {
-                  coach.setLatestPly(ply);
-                  setBannerDismissed(false);
-                  setBestMoveShown(false);
+                  coach.select(ply);
+                  setDismissed(null);
                   game.clearCoachReview();
                 }}
                 summary={coach.summary}
+                biggestLesson={coach.biggestLesson}
                 gameOver={gameOver}
               />
             </div>
@@ -316,16 +347,18 @@ export function PlayScreen() {
                 personalityId={game.personalityId}
                 botStyle={game.botStyle}
                 onBotStyle={(s) => {
-                  game.setBotStyle(s);
-                  void game.newGame(game.playerColor, game.botElo, null);
+                  leaving(() => {
+                    game.setBotStyle(s);
+                    game.newGame(game.playerColor, game.botElo, null);
+                  });
                 }}
                 onBotElo={(elo) => {
-                  void game.newGame(game.playerColor, elo, null);
+                  leaving(() => game.newGame(game.playerColor, elo, null));
                 }}
                 onColor={(c) => {
-                  void game.newGame(c, game.botElo, game.personalityId);
+                  leaving(() => game.newGame(c, game.botElo, game.personalityId));
                 }}
-                onSelectPersonality={game.selectPersonality}
+                onSelectPersonality={(p) => leaving(() => game.selectPersonality(p))}
               />
             </div>
             <div className={tab === "settings" ? "" : "hidden"}>
@@ -338,12 +371,20 @@ export function PlayScreen() {
         </div>
       </aside>
 
+      <PromotionPicker
+        open={promoting !== null}
+        onCancel={() => setPromoting(null)}
+        onPick={(piece) => {
+          setPromoting(null);
+          if (promoting) onMove(promoting.from, promoting.to, piece);
+        }}
+      />
       <BlunderCheckModal
         open={pendingMove != null}
         onCancel={() => setPendingMove(null)}
         onPlayAnyway={() => {
           if (pendingMove) {
-            commitMove(pendingMove.from, pendingMove.to);
+            commitMove(pendingMove.from, pendingMove.to, pendingMove.promotion);
             setPendingMove(null);
           }
         }}
