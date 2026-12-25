@@ -27,7 +27,7 @@ Living document. Updated every phase.
 ### Bot strength
 
 - **1320–2000:** `UCI_LimitStrength` + `UCI_Elo`, movetime 800ms
-- **400–1200:** Skill Level + MultiPV top-N weighted pick + short movetime (human-like misses)
+- **400–1200:** score every legal move (20,000 nodes), then a weighted random pick, tuned to err as much as Lichess players at that rating ([how](./BOT_RATINGS.md))
 
 ### Persistence
 
@@ -98,7 +98,7 @@ PGN → parsePgn → Stockfish sweep (dedicated provider instance)
 
 - **Dashboard** (`/dashboard`): blunders/game sparkline, puzzle rating, win rate by Elo, estimated strength.
 - **Openings** (`/openings`): Italian, anti-Sicilian, Scandinavian, KID-lite — drill by FEN/move order; SRS on misses.
-- **Personalities**: `PersonalityWrapper` (Decorator) biases MultiPV sampling — aggressive / solid / speedy — without changing Elo caps.
+- **Personalities**: `PersonalityWrapper` (Decorator) changes which moves a bot likes — aggressive / solid / speedy — without changing Elo caps.
 
 ## Phase 6 — Human-like bot (capstone)
 

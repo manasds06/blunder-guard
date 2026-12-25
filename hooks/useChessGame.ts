@@ -224,13 +224,7 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
         ? // the model takes the rating itself, not Stockfish knobs: getBotLevel
           // would clamp e.g. 700 up to Stockfish's 1320 floor
           await provider.getMove(chess.fen(), { elo })
-        : await provider.getMove(chess.fen(), {
-            movetime: level.movetime,
-            skillLevel: level.skillLevel,
-            elo: level.elo,
-            limitStrength: level.limitStrength,
-            multipv: level.pickFromTop > 1 ? level.pickFromTop : 1,
-          });
+        : await provider.getMove(chess.fen(), level);
 
       if (epoch.current !== startedIn) return;
 

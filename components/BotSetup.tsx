@@ -22,13 +22,13 @@ const STYLES: { id: BotStyle; label: string; blurb: string }[] = [
   {
     id: "stockfish",
     label: "Stockfish",
-    blurb: "Engine weakened to your level. Its mistakes can feel random.",
+    blurb: "Errs as much per move as Lichess players at this rating, but its mistakes can feel random.",
   },
   {
     id: "human",
     label: "Human-like",
     blurb:
-      "A model trained on 3.2M moves from real Lichess games. It makes the mistakes players at this rating actually make.",
+      "A model trained on 3.2M moves from real Lichess games. The rating changes its style more than its strength.",
   },
 ];
 

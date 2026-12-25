@@ -1,11 +1,16 @@
-"""Python mirror of lib/engine/botLevels.ts -- the bots the trained model must beat.
+"""The app's Stockfish-style bots, in Python.
 
-tests/test_baseline.py parses botLevels.ts and fails if these numbers drift
-from the app's, so the baseline always measures the bots users actually play.
+ORIGINAL bots (get_bot_level, pick_weights): what the app shipped until
+2026-12-24. They are the baseline the trained model was compared with, and
+match.py still plays them as `old@800`, `old-rex` and so on.
+
+CURRENT bots (Tuned, move_weights): a mirror of lib/engine/botLevels.ts.
+tests/test_baseline.py parses that file and fails if the numbers drift apart.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -63,3 +68,30 @@ def expected_match(lines_first_moves: list[str], human_uci: str, pick_from_top: 
         return 0.0
     weights = pick_weights(len(available))
     return sum(w for w, m in zip(weights, available) if m == human_uci)
+
+
+# ---------- current bots ----------
+
+BOT_NODES = 20_000
+TEMPERATURES = {400: 0.092, 600: 0.08, 800: 0.067, 1000: 0.055, 1200: 0.046}
+STYLES = {  # (weight on captures and checks, temperature factor)
+    "balanced": (1, 1),
+    "speedy": (1, 1),
+    "aggressive": (3, 1.13),
+    "solid": (1 / 3, 0.88),
+}
+
+
+def move_value(cp: float, mate: int | None = None) -> float:
+    """moveValue() in botLevels.ts: win probability, plus a little for material and quick mates."""
+    if mate is not None:
+        cp = (1 if mate > 0 else -1) * (3000 + 4000 / max(1, abs(mate)))
+    else:
+        cp = max(-3000, min(3000, cp))
+    return 1 / (1 + math.exp(-0.00368208 * cp)) + 0.00005 * cp
+
+
+def move_weights(values: list[float], tactical: list[bool], temperature: float, style: str = "balanced") -> list[float]:
+    taste, heat = STYLES[style]
+    best = max(values)
+    return [math.exp((v - best) / (temperature * heat)) * (taste if t else 1) for v, t in zip(values, tactical)]

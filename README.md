@@ -34,8 +34,7 @@ move the human actually played. Then I trained a model to do better.
   biggest at low ratings: 34% at 600 Elo, against 17% for the old bot.
 - **Known limit: the setting changes style, not measured strength.** In 750
   games between bots, the 600, 1000, 1400 and 1900 settings all came out about
-  equally strong. The older Stockfish-style bots are much stronger than their
-  labels. Numbers and next steps: [what ML to build next](./docs/ML_NEXT_STEPS.md).
+  equally strong. Next steps: [what ML to build next](./docs/ML_NEXT_STEPS.md).
 - **No leakage, and it generalises.** Train/val is split by game, and the test
   set is a later month: 41.2% on held-out September games, 40.9% in October.
 - **Runs in the browser.** Exported to ONNX (2 MB) and run with
@@ -45,6 +44,15 @@ move the human actually played. Then I trained a model to do better.
 Pick **Opponent → Human-like** on the play screen. The data pipeline,
 training and evaluation are in [`ml/`](./ml); the reasoning behind each step is
 in the [learning log](./docs/LEARNING_LOG.md).
+
+## Bots with honest ratings
+
+The Stockfish-style bots were mislabelled too: the "600" made as few mistakes
+as a 1900-rated player. I measured how much win probability real Lichess
+players give away per move at each rating, tuned the 400 to 1200 bots to match,
+and checked the order in 480 games between bots. Method, results and limits:
+[how the bots got honest ratings](./docs/BOT_RATINGS.md). The move-match table
+above describes the original bots, before this change.
 
 ## The coach
 
@@ -103,13 +111,15 @@ If Ollama is down, Explain falls back to built-in templates.
 | `python export_onnx.py ...` | Export to `public/models/`, check parity, write the TS fixture |
 | `python make_chart.py ...` | Draw the README chart |
 | `python match.py --pairs app@400:sf@1320 --games 30` | Elo harness: play bots against each other, rate them with 95% intervals |
+| `python calibrate_bots.py` | Tune the 400–1200 bots to err as much as real players |
 | `python mine_puzzles.py` | Mine tactics puzzles from local games, checked by Stockfish |
 | `python pilot_blunder_residual.py` | Pilot: can we predict a blunder before it happens? |
-| `pytest` | 42 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
+| `pytest` | 44 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
 
 ## Docs
 
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Learning log](./docs/LEARNING_LOG.md)
+- [How the bots got honest ratings](./docs/BOT_RATINGS.md)
 - [What ML to build next](./docs/ML_NEXT_STEPS.md)
 - Plans live in the parent `ChessTrainer/plans/` folder
