@@ -171,3 +171,9 @@ A: The bar of 0.01 was fixed before the results. Moving it afterwards would make
 
 **Q: What are out-of-fold predictions for?**
 A: The network corrects the trees. On games the trees trained on, they look better than they really are, so the network would learn to trust them too much. Each game's tree prediction therefore comes from trees that never saw that game.
+
+**Q: It passed the final test. Why does the app not show a percentage?**
+A: In both later months more blunders happened than predicted (8.3% against 6.7% in November). The order was right but the numbers were not. The app only uses the order: this position is riskier than most.
+
+**Q: What changed between the test and the app?**
+A: The training labels used Lichess's deep search and the app has a quick one. On the same October positions that took AUROC from 0.811 to 0.785. A model should be measured with the inputs it will really get.

@@ -41,6 +41,7 @@ export async function drag(page: Page, from: string, to: string) {
   await page.mouse.down();
   await page.mouse.move(...b, { steps: 6 });
   await page.mouse.up();
+  await page.waitForTimeout(100); // dnd-kit ignores clicks for 50 ms after a drop
 }
 
 export async function tap(page: Page, ...squares: string[]) {

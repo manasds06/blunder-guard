@@ -1,0 +1,19 @@
+{
+ "alert_logit": -1.4732440795839363,
+ "positions": 4000,
+ "Lichess evaluations": {
+  "auroc": 0.8107580158013626,
+  "alerts": 0.09025,
+  "blunders_when_alert": 0.2659279778393352
+ },
+ "app engine": {
+  "auroc": 0.7853817454015424,
+  "alerts": 0.12,
+  "blunders_when_alert": 0.21666666666666667
+ },
+ "app engine, opponent's rating for both": {
+  "auroc": 0.7846565796105135,
+  "alerts": 0.122,
+  "blunders_when_alert": 0.22540983606557377
+ }
+}

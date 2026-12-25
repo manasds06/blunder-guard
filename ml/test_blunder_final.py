@@ -21,7 +21,7 @@ def score(d: dict, seeds: list[int]) -> dict[str, np.ndarray]:
     import torch
 
     dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-    out = {"facts": load_trees(RUNS / "facts.json").logit(d["feats"][:, : len(FACTS)]), "trees": load_trees(ML / "models/blunder-trees.json").logit(d["feats"])}
+    out = {"facts": load_trees(RUNS / "facts.json").logit(d["feats"][:, : len(FACTS)]), "trees": load_trees(ML.parent / "public/models/blunder-trees.json").logit(d["feats"])}
     nets = []
     for s in seeds:
         m = build_net().to(dev)

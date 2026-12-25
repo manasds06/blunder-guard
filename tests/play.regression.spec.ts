@@ -1,7 +1,7 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { drag, moves, openPlay, seedGame, tap } from "./helpers";
 
-async function strongBot(page: import("@playwright/test").Page) {
+async function strongBot(page: Page) {
   // 2000 Elo thinks for 800 ms, long enough to interrupt
   await page.getByTestId("tab-opponent").click();
   await page.getByTestId("bot-elo").selectOption("2000");
@@ -102,4 +102,54 @@ test("the game still works when the browser blocks storage", async ({ page }) =>
   await tap(page, "e2", "e4");
   await expect(moves(page)).toHaveText(/1\.e4\S+/, { timeout: 15_000 });
   await expect(page.getByTestId("coach-verdict")).toBeVisible();
+});
+
+/** A model that finds every position risky (or none), so the test doesn't depend on the engine. */
+const stubRisk = (page: Page, base: number) =>
+  page.route("**/models/blunder-trees.json", (r) =>
+    r.fulfill({ json: { features: [], depth: 1, base, edges: Array(33).fill([]), trees: [] } }),
+  );
+const QUIET_GAME = ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6"];
+
+test("a tricky position is announced, and the alert can be turned off", async ({ page }) => {
+  await stubRisk(page, 5);
+  await seedGame(page, QUIET_GAME);
+  const alert = page.getByTestId("risk-alert");
+  await expect(alert).toContainText("Tricky position");
+  const barHeight = () => page.getByTestId("risk-alert").evaluate((e) => e.parentElement!.parentElement!.offsetHeight);
+  const withAlert = await barHeight();
+  await page.getByTestId("tab-settings").click();
+  await page.getByTestId("blunder-check-toggle").uncheck();
+  // The next turn stays quiet, even though this model calls everything risky
+  await tap(page, "d2", "d3");
+  await expect(moves(page)).toContainText(/4\.d3\S+/, { timeout: 15_000 });
+  await page.waitForTimeout(1000);
+  await expect(alert).toBeEmpty();
+  expect(await barHeight()).toBe(withAlert); // showing the alert must not move the board
+  // Taking the move back returns to the risky position
+  await page.getByTestId("takeback").click();
+  await expect(alert).toContainText("Tricky position");
+  await page.getByTestId("risk-alerts-toggle").uncheck();
+  await expect(alert).toBeEmpty();
+  await openPlay(page);
+  await expect(page.getByTestId("turn-indicator")).toHaveText("your turn");
+  await page.waitForTimeout(1000);
+  await expect(alert).toBeEmpty();
+});
+
+test("a safe position shows no alert, and neither does the opening", async ({ page }) => {
+  await stubRisk(page, -5);
+  await seedGame(page, QUIET_GAME);
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("risk-alert")).toBeEmpty();
+  // Fresh page, first move, and a model that would call anything risky
+  await page.unroute("**/models/blunder-trees.json");
+  await stubRisk(page, 5);
+  await page.getByTestId("new-game").click();
+  await expect(moves(page)).not.toContainText("e4");
+  await page.waitForTimeout(500); // let the new game be saved
+  await openPlay(page);
+  await expect(moves(page)).not.toContainText("e4");
+  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("risk-alert")).toBeEmpty();
 });

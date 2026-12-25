@@ -65,6 +65,16 @@ export function CoachSettings({
           data-testid="blunder-check-toggle"
         />
       </label>
+      <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
+        <span className="text-[0.8125rem]">Tricky position alerts</span>
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5 accent-[var(--accent)]"
+          checked={settings.riskAlerts ?? true}
+          onChange={(e) => void update({ riskAlerts: e.target.checked })}
+          data-testid="risk-alerts-toggle"
+        />
+      </label>
       <label className="flex flex-col gap-1.5">
         <span className="label">coach llm</span>
         <select
