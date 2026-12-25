@@ -3,30 +3,53 @@
 from __future__ import annotations
 
 import json
+import math
 import re
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
-from bgml.bots import BOT_ELOS, HIGH_ELOS, LOW_LEVELS, expected_match, nearest_bot, pick_weights
+from bgml.bots import (
+    BOT_ELOS,
+    BOT_NODES,
+    HIGH_ELOS,
+    STYLES,
+    TEMPERATURES,
+    expected_match,
+    move_value,
+    move_weights,
+    nearest_bot,
+    pick_weights,
+)
 
 BOT_LEVELS_TS = Path(__file__).resolve().parents[2] / "lib" / "engine" / "botLevels.ts"
 
 
-def test_python_bot_levels_match_botLevels_ts():
+def test_python_mirror_matches_botLevels_ts():
     ts = BOT_LEVELS_TS.read_text()
-    rows = re.findall(
-        r"\{ elo: (\d+), skillLevel: (\d+), pickFromTop: (\d+), movetime: (\d+), limitStrength: (\w+) \}",
-        ts,
-    )
-    assert rows, "botLevels.ts format changed; update this parser and bgml/bots.py together"
-    assert [
-        (int(e), int(s), int(p), int(m), b == "true") for e, s, p, m, b in rows
-    ] == [(l.elo, l.skill_level, l.pick_from_top, l.movetime_ms, l.limit_strength) for l in LOW_LEVELS]
+    rows = re.findall(r"\{ elo: (\d+), temperature: ([\d.]+), nodes: BOT_NODES,", ts)
+    assert {int(e): float(t) for e, t in rows} == TEMPERATURES, "update botLevels.ts and bgml/bots.py together"
+    assert f"BOT_NODES = {BOT_NODES:_}" in ts
+    styles = re.findall(r"(\w+): \{ tactical: ([\d. /]+), heat: ([\d.]+) \}", ts)
+    assert len(styles) == len(STYLES)
+    for name, taste, heat in styles:
+        assert (float(Fraction(taste.replace(" ", ""))), float(heat)) == pytest.approx(STYLES[name])
     high = re.search(r"HIGH_ELOS = \[([\d,\s]+)\]", ts)
     assert high and tuple(int(x) for x in high.group(1).split(",")) == HIGH_ELOS
-    assert "Math.pow(0.55, i)" in ts  # pick decay
-    assert "movetime: 800" in ts and "Math.max(1320, Math.min(2000, elo))" in ts
+    assert "0.00005 * cp" in ts and "3000 + 4000 /" in ts and "0.00368208" in ts and "movetime: 800" in ts and "Math.max(1320, Math.min(2000, elo))" in ts
+
+
+def test_move_value_prefers_quick_mates_and_material():
+    order = [move_value(0, -1), move_value(0, -5), move_value(-200), move_value(0), move_value(1500), move_value(0, 5), move_value(0, 1)]
+    assert order == sorted(order)
+    assert move_value(0) == 0.5
+
+
+def test_move_weights():
+    w = move_weights([0.5, 0.4], [False, False], 0.1)
+    assert w == pytest.approx([1, math.exp(-1)])
+    assert move_weights([0.5, 0.5], [True, False], 0.1, "aggressive") == pytest.approx([3, 1])
 
 
 def test_pick_weights_are_geometric_and_normalised():

@@ -1,12 +1,9 @@
 /**
  * Bot personalities — Decorator pattern over EngineProvider.
- * Style biases WHICH near-equal MultiPV move is chosen; Elo caps still apply.
+ * Style changes WHICH moves a bot likes, not how many mistakes it makes.
  */
 import type { EngineProvider } from "./provider";
-import type { EngineMove, EvalOptions, Evaluation, MoveOptions } from "./types";
-import { Chess } from "chess.js";
-
-export type BotStyle = "aggressive" | "solid" | "speedy" | "balanced";
+import type { BotStyle, EngineMove, EvalOptions, Evaluation, MoveOptions } from "./types";
 
 export type Personality = {
   id: string;
@@ -88,7 +85,7 @@ export function getPersonality(id: string): Personality | undefined {
 }
 
 /**
- * PersonalityWrapper — Decorator: wraps any EngineProvider and re-ranks MultiPV.
+ * PersonalityWrapper — Decorator: wraps any EngineProvider and adds a style.
  */
 export class PersonalityWrapper implements EngineProvider {
   readonly id: string;
@@ -111,73 +108,8 @@ export class PersonalityWrapper implements EngineProvider {
     return this.inner.evaluate(fen, opts);
   }
 
-  async getMove(fen: string, opts: MoveOptions): Promise<EngineMove> {
-    const style = this.personality.style;
-    if (style === "balanced") {
-      return this.inner.getMove(fen, opts);
-    }
-
-    const multipv = Math.max(opts.multipv ?? 1, style === "speedy" ? 5 : 5);
-    const movetime =
-      style === "speedy"
-        ? Math.min(opts.movetime ?? 80, 60)
-        : opts.movetime;
-
-    // Ask for MultiPV lines via evaluate, then style-pick
-    const evaluation = await this.inner.evaluate(fen, {
-      movetime,
-      depth: opts.depth,
-      multipv,
-    });
-
-    const lines = evaluation.multipv?.filter((l) => l.pv[0]) ?? [];
-    if (lines.length === 0) {
-      return this.inner.getMove(fen, { ...opts, movetime, multipv });
-    }
-
-    const bestCp = lineScore(lines[0]!);
-    const scored = lines.map((line, index) => {
-      const uci = line.pv[0]!;
-      const cp = lineScore(line);
-      const within =
-        style === "aggressive" ? 50 : style === "solid" ? 30 : 80;
-      if (Math.abs(cp - bestCp) > within && index > 0) {
-        return { uci, weight: 0.05 };
-      }
-      const tactical = isTactical(fen, uci);
-      let weight = 1 / (index + 1);
-      if (style === "aggressive") weight *= tactical ? 3 : 0.6;
-      if (style === "solid") weight *= tactical ? 0.4 : 2;
-      if (style === "speedy") weight *= 1 + Math.random();
-      return { uci, weight };
-    });
-
-    const total = scored.reduce((a, s) => a + s.weight, 0);
-    let r = Math.random() * total;
-    for (const s of scored) {
-      r -= s.weight;
-      if (r <= 0) return { uci: s.uci };
-    }
-    return { uci: scored[0]!.uci };
-  }
-}
-
-function lineScore(line: { cp?: number; mate?: number }): number {
-  if (line.mate != null) return line.mate > 0 ? 10000 : -10000;
-  return line.cp ?? 0;
-}
-
-function isTactical(fen: string, uci: string): boolean {
-  try {
-    const chess = new Chess(fen);
-    const move = chess.move({
-      from: uci.slice(0, 2) as "e2",
-      to: uci.slice(2, 4) as "e4",
-      promotion: (uci[4] as "q") ?? undefined,
-    });
-    return Boolean(move?.captured || move?.san.includes("+") || move?.san.includes("#"));
-  } catch {
-    return false;
+  getMove(fen: string, opts: MoveOptions): Promise<EngineMove> {
+    return this.inner.getMove(fen, { ...opts, style: this.personality.style });
   }
 }
 

@@ -14,7 +14,8 @@ import type {
   Evaluation,
   MoveOptions,
 } from "./types";
-import { pickWeightedIndex } from "./botLevels";
+import { Chess } from "chess.js";
+import { moveWeights, pickWeighted, moveValue } from "./botLevels";
 
 const WORKER_URL = "/engine/stockfish.js";
 
@@ -61,45 +62,39 @@ export class StockfishProvider implements EngineProvider {
   }
 
   async getMove(fen: string, opts: MoveOptions): Promise<EngineMove> {
+    if (opts.temperature != null) return this.sampleMove(fen, opts, opts.temperature);
     return this.enqueue(async () => {
       await this.applyStrength(opts);
-
-      const multipv = opts.multipv ?? 1;
-      if (multipv > 1) {
-        await this.setOption("MultiPV", String(multipv));
-      }
-
-      const lines: EvalLine[] = [];
-      let bestUci = "";
-
-      await this.runSearch(fen, opts, (info) => {
-        const parsed = parseInfoLine(info);
-        if (!parsed) return;
-        const idx = (parsed.multipv ?? 1) - 1;
-        lines[idx] = parsed;
-      }, (best) => {
-        bestUci = best;
+      let uci = "";
+      await this.runSearch(fen, opts, () => {}, (best) => {
+        uci = best;
       });
-
-      // Reset MultiPV so later normal searches aren't polluted
-      if (multipv > 1) {
-        await this.setOption("MultiPV", "1");
-      }
-
-      if (multipv > 1 && lines.length > 0) {
-        const available = lines.filter(Boolean);
-        const pick = pickWeightedIndex(
-          Math.min(opts.multipv ?? 1, available.length),
-        );
-        const chosen = available[pick]!;
-        const uci = chosen.pv[0] ?? bestUci;
-        if (!uci) throw new Error("Engine returned no move");
-        return { uci };
-      }
-
-      if (!bestUci) throw new Error("Engine returned no bestmove");
-      return { uci: bestUci };
+      if (!uci) throw new Error("Engine returned no bestmove");
+      return { uci };
     });
+  }
+
+  /** Weak bots: score every legal move, then pick one at random, favouring the good ones. */
+  private async sampleMove(
+    fen: string,
+    opts: MoveOptions,
+    temperature: number,
+  ): Promise<EngineMove> {
+    const legal = new Map(
+      new Chess(fen).moves({ verbose: true }).map((m) => [m.from + m.to + (m.promotion ?? ""), m]),
+    );
+    const { multipv = [] } = await this.evaluate(fen, { nodes: opts.nodes, multipv: legal.size });
+    const lines = multipv.filter((l) => legal.has(l.pv[0] ?? ""));
+    if (lines.length === 0) throw new Error("Engine scored no moves");
+    const weights = moveWeights(
+      lines.map((l) => ({
+        value: moveValue(l),
+        tactical: /[x+#]/.test(legal.get(l.pv[0]!)!.san),
+      })),
+      temperature,
+      opts.style,
+    );
+    return { uci: lines[pickWeighted(weights)]!.pv[0]! };
   }
 
   async evaluate(fen: string, opts: EvalOptions): Promise<Evaluation> {
@@ -116,7 +111,7 @@ export class StockfishProvider implements EngineProvider {
 
       await this.runSearch(
         fen,
-        { depth: opts.depth, movetime: opts.movetime, multipv: opts.multipv },
+        { depth: opts.depth, movetime: opts.movetime, nodes: opts.nodes },
         (info) => {
           const parsed = parseInfoLine(info);
           if (!parsed) return;
@@ -201,15 +196,13 @@ export class StockfishProvider implements EngineProvider {
       await this.setOption("Skill Level", "20");
     } else {
       await this.setOption("UCI_LimitStrength", "false");
-      if (opts.skillLevel != null) {
-        await this.setOption("Skill Level", String(opts.skillLevel));
-      }
+      await this.setOption("Skill Level", "20");
     }
   }
 
   private async runSearch(
     fen: string,
-    opts: { movetime?: number; depth?: number; multipv?: number },
+    opts: { movetime?: number; depth?: number; nodes?: number },
     onInfo: (line: string) => void,
     onBest: (uci: string) => void,
   ): Promise<void> {
@@ -219,6 +212,7 @@ export class StockfishProvider implements EngineProvider {
 
     let go = "go";
     if (opts.movetime != null) go += ` movetime ${opts.movetime}`;
+    else if (opts.nodes != null) go += ` nodes ${opts.nodes}`;
     else if (opts.depth != null) go += ` depth ${opts.depth}`;
     else go += " movetime 200";
 

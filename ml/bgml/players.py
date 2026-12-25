@@ -4,6 +4,7 @@
     human@700       the shipped ONNX model asked to play like a 700
     app@800         the app's Stockfish-style bot at that setting
     rex vera bala   the app's personalities
+    old@800 old-rex the same bots before they were re-tuned on 2026-12-24
     sf@1500         reference: Stockfish with UCI_Elo 1500
 
 The app's bots run the app's OWN engine file (Stockfish.js under Node), with
@@ -21,7 +22,7 @@ import chess
 import chess.engine
 import numpy as np
 
-from bgml.bots import get_bot_level, pick_weights
+from bgml.bots import BOT_NODES, TEMPERATURES, get_bot_level, move_weights, pick_weights, move_value
 from bgml.encoding import encode_board, encode_move, legal_mask
 
 ML = Path(__file__).resolve().parent.parent
@@ -96,7 +97,29 @@ class ReferenceStockfish(Player):
 
 
 class AppBot(Player):
-    """botLevels.ts below 1320: MultiPV search, then a weighted pick from the top lines."""
+    """sampleMove() in stockfish.ts: score every legal move, then pick by moveWeights()."""
+
+    def __init__(self, elo: int, style: str, rng: random.Random) -> None:
+        self.temperature, self.style, self.rng = TEMPERATURES[elo], style, rng
+        self.engine = chess.engine.SimpleEngine.popen_uci(["node", str(APP_ENGINE)])
+
+    def move(self, board: chess.Board) -> chess.Move:
+        infos = self.engine.analyse(
+            board, chess.engine.Limit(nodes=BOT_NODES), multipv=board.legal_moves.count(), game=object()
+        )
+        lines = [i for i in infos if i.get("pv")]
+        moves = [i["pv"][0] for i in lines]
+        povs = [i["score"].pov(board.turn) for i in lines]
+        values = [move_value(p.score() or 0, p.mate()) for p in povs]
+        tactical = [board.is_capture(m) or board.gives_check(m) for m in moves]
+        return self.rng.choices(moves, move_weights(values, tactical, self.temperature, self.style))[0]
+
+    def close(self) -> None:
+        self.engine.quit()
+
+
+class OldAppBot(Player):
+    """Before re-tuning: MultiPV search, then a weighted pick from the top few lines."""
 
     def __init__(self, elo: int, rng: random.Random) -> None:
         self.level = get_bot_level(elo)
@@ -120,8 +143,8 @@ class AppBot(Player):
         self.engine.quit()
 
 
-class Personality(AppBot):
-    """PersonalityWrapper in personalities.ts: top 5 lines, re-weighted by style."""
+class OldPersonality(OldAppBot):
+    """Before re-tuning: top 5 lines, re-weighted by style."""
 
     ELO = {"rex": 800, "vera": 1000, "bala": 600}
     WITHIN = {"rex": 50, "vera": 30, "bala": 80}
@@ -151,15 +174,22 @@ class Personality(AppBot):
         return self.rng.choices(lines, weights)[0]["pv"][0]
 
 
+PERSONALITIES = {"rex": (800, "aggressive"), "vera": (1000, "solid"), "bala": (600, "speedy")}
+
+
 def make_player(spec: str, seed: int) -> Player:
     rng = random.Random(f"{spec}-{seed}")
     if spec == "random":
         return RandomPlayer(rng)
-    if spec in Personality.ELO:
-        return Personality(spec, rng)
-    if m := re.fullmatch(r"(human|app|sf)@(\d+)", spec):
+    if spec in PERSONALITIES:
+        return AppBot(*PERSONALITIES[spec], rng)
+    if spec.startswith("old-"):
+        return OldPersonality(spec[4:], rng)
+    if m := re.fullmatch(r"(human|app|old|sf)@(\d+)", spec):
         elo = int(m.group(2))
         if m.group(1) == "human":
             return HumanModel(elo, rng)
-        return AppBot(elo, rng) if m.group(1) == "app" else ReferenceStockfish(elo)
+        if m.group(1) == "app":
+            return AppBot(elo, "balanced", rng)
+        return OldAppBot(elo, rng) if m.group(1) == "old" else ReferenceStockfish(elo)
     raise ValueError(f"unknown player {spec!r}")

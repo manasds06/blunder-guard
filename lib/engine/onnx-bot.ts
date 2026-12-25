@@ -12,6 +12,7 @@
  * back to weak Stockfish so a game never dead-ends — and says so in the
  * console, so a silent fallback can't masquerade as the trained model.
  */
+import { getBotLevel } from "./botLevels";
 import type { EngineProvider } from "./provider";
 import type { EngineMove, EvalOptions, Evaluation, MoveOptions } from "./types";
 import { NotSupportedError } from "./types";
@@ -80,10 +81,8 @@ export class OnnxBotProvider implements EngineProvider {
 
   async getMove(fen: string, opts: MoveOptions): Promise<EngineMove> {
     await this.init();
-    if (this.fallback) {
-      return this.fallback.getMove(fen, { skillLevel: 1, multipv: 4, movetime: 60 });
-    }
     const elo = opts.elo ?? DEFAULT_ELO;
+    if (this.fallback) return this.fallback.getMove(fen, getBotLevel(elo));
     const planes = encodeBoard(fen);
     const reply = await this.call(
       { type: "infer", planes, elo, oppElo: opts.opponentElo ?? elo },

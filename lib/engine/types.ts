@@ -3,6 +3,8 @@
  * Pattern: plain data contracts so every EngineProvider speaks the same language.
  */
 
+export type BotStyle = "aggressive" | "solid" | "speedy" | "balanced";
+
 export type EngineMove = {
   /** UCI move string, e.g. "e2e4" or "e7e8q" */
   uci: string;
@@ -31,20 +33,23 @@ export type MoveOptions = {
   /** Soft time budget in ms */
   movetime?: number;
   depth?: number;
-  /** MultiPV count — set BEFORE go; reset to 1 after weak-bot sampling */
-  multipv?: number;
+  /** Search budget in nodes: the same strength on any device */
+  nodes?: number;
+  /** Set for weak bots: sample among all legal moves at this temperature (see botLevels.ts) */
+  temperature?: number;
+  /** Which moves a sampling bot prefers */
+  style?: BotStyle;
   /** Target Elo: UCI_LimitStrength (1320–2000) for Stockfish; the rating the human-bot plays as */
   elo?: number;
   /** Human-bot only: the opponent's (player's) rating, a model input */
   opponentElo?: number;
-  /** Stockfish Skill Level 0–20 for sub-1320 bots */
-  skillLevel?: number;
   /** When true, enable UCI_LimitStrength + UCI_Elo */
   limitStrength?: boolean;
 };
 
 export type EvalOptions = {
   movetime?: number;
+  nodes?: number;
   depth?: number;
   multipv?: number;
 };
