@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Onest } from "next/font/google";
+import { Instrument_Sans } from "next/font/google";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
-const sans = Onest({ variable: "--font-sans", subsets: ["latin"] });
+const sans = Instrument_Sans({ variable: "--font-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Blunder Guard: chess trainer",

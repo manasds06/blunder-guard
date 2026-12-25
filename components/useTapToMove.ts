@@ -22,9 +22,9 @@ export function useTapToMove(opts: {
   const styles = useMemo(() => {
     const out: Record<string, React.CSSProperties> = {};
     if (!from) return out;
-    out[from] = { boxShadow: "inset 0 0 0 3px #ffffff" };
+    out[from] = { boxShadow: "inset 0 0 0 4px #d79a1e" };
     for (const t of targets) {
-      out[t] = { backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.85) 20%, transparent 22%)" };
+      out[t] = { backgroundImage: "radial-gradient(circle, rgba(190,125,10,0.85) 20%, transparent 22%)" };
     }
     return out;
   }, [from, targets]);

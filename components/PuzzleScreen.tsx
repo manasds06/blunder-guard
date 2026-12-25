@@ -2,11 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import { HeatBoard } from "@/components/HeatBoard";
-import { boardTheme } from "@/lib/ui/board";
-import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
+import { Board } from "@/components/Board";
 import { PromotionPicker } from "@/components/PromotionPicker";
-import { useTapToMove } from "@/components/useTapToMove";
 import { isLegalMove, isPromotion, playUci, type PromotionPiece } from "@/lib/chess/moves";
 import { CURATED_THEMES, type PuzzleRecord } from "@/lib/puzzles/bank";
 import { isSolution } from "@/lib/puzzles/progress";
@@ -143,13 +140,7 @@ export function PuzzleScreen() {
     [fen, finish, phase, puzzle, solIndex, solution, solversTurn],
   );
 
-  const onDrop = useCallback(
-    ({ sourceSquare, targetSquare }: PieceDropHandlerArgs) =>
-      targetSquare ? attempt(sourceSquare, targetSquare) : false,
-    [attempt],
-  );
   const canMove = phase === "playing" && solversTurn;
-  const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: canMove, onMove: attempt });
 
   const next = useCallback(() => {
     void startPuzzle(pool, rating, themeFilter);
@@ -195,20 +186,6 @@ export function PuzzleScreen() {
     setExplanation(result.text);
   }, [puzzle, solIndex, solution, wrongSan]);
 
-  const boardOptions = useMemo(
-    () => ({
-      id: "puzzle-board",
-      position: fen,
-      boardOrientation: orientation as "white" | "black",
-      allowDragging: canMove,
-      squareStyles: tapStyles,
-      onSquareClick,
-      ...boardTheme,
-      onPieceDrop: onDrop,
-    }),
-    [fen, orientation, canMove, onDrop, tapStyles, onSquareClick],
-  );
-
   function toggleTheme(t: string) {
     setThemeFilter((prev) =>
       prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t],
@@ -243,11 +220,8 @@ export function PuzzleScreen() {
         <p className="board-width text-right tabular text-[0.9375rem] text-[var(--muted)]">
           {puzzle ? `${orientation} to move` : ""}
         </p>
-        <div className="board-width">
-          {/* Heat would point at the answer, so it waits until you have one */}
-          <HeatBoard fen={fen} orientation={orientation} heat={phase === "solved" || phase === "failed"}>
-            <Chessboard options={boardOptions} />
-          </HeatBoard>
+        <div className="board-width pt-[3%]">
+          <Board id="puzzle-board" fen={fen} orientation={orientation} movable={canMove} onMove={attempt} />
         </div>
         <p
           className={`tabular text-sm ${

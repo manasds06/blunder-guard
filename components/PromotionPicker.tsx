@@ -22,14 +22,14 @@ export function PromotionPicker({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14181d]/45 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Choose a promotion piece"
       data-testid="promotion-picker"
       onClick={onCancel}
     >
-      <div className="card p-4" onClick={(e) => e.stopPropagation()}>
+      <div className="rounded-xl bg-[#f4f4f2] p-4" onClick={(e) => e.stopPropagation()}>
         <p className="label mb-3">promote to</p>
         <div className="grid grid-cols-4 gap-2">
           {CHOICES.map((c) => (

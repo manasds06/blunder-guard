@@ -14,14 +14,13 @@ export function BlunderCheckModal({ open, onPlayAnyway, onCancel }: Props) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14181d]/45 p-4"
       role="dialog"
       aria-modal="true"
       data-testid="blunder-check-modal"
     >
       <div
-        className="card w-full max-w-md p-6"
-        style={{ borderTop: "4px solid var(--danger)" }}
+        className="w-full max-w-md rounded-xl bg-[#f4f4f2] p-6"
       >
         <p className="label text-[var(--danger)]">blunder check</p>
         <h2 className="mt-2 text-xl font-medium">

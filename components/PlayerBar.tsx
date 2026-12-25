@@ -5,9 +5,6 @@ import type { ReactNode } from "react";
 type Props = {
   name: string;
   subtitle: string;
-  /** Avatar hue; null renders a neutral "you" avatar */
-  hue: number | null;
-  initial: string;
   /** Highlights the bar when it's this player's turn */
   active: boolean;
   /** Shows an animated thinking indicator */
@@ -19,12 +16,10 @@ type Props = {
   statusTestId?: string;
 };
 
-/** Player capsule above/below the board — chess.com-style, in our design language. */
+/** One line above or below the board: who it is and what they are doing. */
 export function PlayerBar({
   name,
   subtitle,
-  hue,
-  initial,
   active,
   thinking,
   note,
@@ -32,34 +27,16 @@ export function PlayerBar({
   statusTestId,
 }: Props) {
   return (
-    <div
-      className={`flex w-full items-center gap-3 rounded-md border px-3 py-2 transition-colors ${
-        active
-          ? "border-[var(--accent)] bg-[var(--panel)]"
-          : "border-[var(--border)] bg-[var(--panel-2)]"
-      }`}
-    >
+    <div className="flex h-9 w-full items-center gap-2.5">
+      {/* Filled while it is this player's turn */}
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md tabular text-sm font-semibold"
-        style={
-          hue != null
-            ? { background: `hsl(${hue} 60% 45%)`, color: "var(--bg)" }
-            : {
-                background: "var(--panel-2)",
-                color: "var(--fg)",
-                border: "1px solid var(--border-strong)",
-              }
-        }
+        className={`h-3 w-3 shrink-0 rounded-full border-2 border-[var(--fg)] transition-colors ${active ? "bg-[var(--fg)]" : ""}`}
         aria-hidden
-      >
-        {initial}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium leading-tight">{name}</p>
-        <p className="truncate tabular text-[0.875rem] text-[var(--muted)]">
-          {subtitle}
-        </p>
-      </div>
+      />
+      <p className="min-w-0 flex-1 truncate">
+        <span className="font-semibold">{name}</span>
+        <span className="ml-2 text-[0.9375rem] text-[var(--muted)]">{subtitle}</span>
+      </p>
       {note && (
         <div className="max-w-[8.5rem] shrink-0 text-right text-sm leading-tight sm:max-w-none">
           {note}
@@ -68,15 +45,15 @@ export function PlayerBar({
       <div className="flex items-center gap-2">
         {thinking && (
           <span className="flex items-center gap-1" aria-label="thinking">
-            <span className="h-1 w-1 animate-pulse rounded-full bg-[var(--accent)] [animation-delay:0ms]" />
-            <span className="h-1 w-1 animate-pulse rounded-full bg-[var(--accent)] [animation-delay:150ms]" />
-            <span className="h-1 w-1 animate-pulse rounded-full bg-[var(--accent)] [animation-delay:300ms]" />
+            <span className="h-1 w-1 animate-pulse rounded-full bg-[var(--fg)] [animation-delay:0ms]" />
+            <span className="h-1 w-1 animate-pulse rounded-full bg-[var(--fg)] [animation-delay:150ms]" />
+            <span className="h-1 w-1 animate-pulse rounded-full bg-[var(--fg)] [animation-delay:300ms]" />
           </span>
         )}
         {statusText && (
           <span
             className={`tabular text-[0.9375rem] ${
-              active ? "text-[var(--accent)]" : "text-[var(--muted)]"
+              active ? "font-semibold text-[var(--fg)]" : "text-[var(--muted)]"
             }`}
             data-testid={statusTestId}
           >

@@ -17,16 +17,16 @@ export function Nav() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-transparent bg-[var(--bg)]">
-      <div className={`mx-auto flex ${pathname?.startsWith("/play") ? "max-w-[86rem]" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0`}>
+    <header className="relative z-40">
+      <div className={`mx-auto flex ${pathname === "/" || pathname?.startsWith("/play") ? "max-w-[86rem]" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0`}>
         <Link
           href="/"
-          className="flex items-center gap-2 text-xl font-bold"
+          className="flex items-center gap-2 text-xl font-semibold tracking-[-0.02em]"
         >
-          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
-            <rect width="24" height="24" rx="6" fill="#9a248f" />
-            <circle cx="14" cy="13" r="8" fill="#ea4f4d" />
-            <circle cx="14.5" cy="12.5" r="5" fill="#ffc13d" />
+          <svg viewBox="0 0 34 24" className="h-6 w-[2.125rem]" aria-hidden>
+            <path d="M9 21.5 33 15.2 21 20.8 12 23Z" fill="currentColor" opacity=".28" />
+            <circle cx="8" cy="7" r="4.6" fill="currentColor" />
+            <path d="M5.8 10.5h4.4c.2 4.300 1.600 7 4.300 9.200.9.800.400 2.300-.8 2.300H2.300c-1.200 0-1.700-1.500-.8-2.300 2.700-2.200 4.100-4.900 4.300-9.200Z" fill="currentColor" />
           </svg>
           Blunder Guard
         </Link>
@@ -39,7 +39,7 @@ export function Nav() {
                 href={l.href}
                 className={`rounded-md px-1.5 py-1.5 text-[0.9375rem] sm:text-base sm:px-2.5 sm:py-1 transition-colors ${
                   active
-                    ? "font-semibold text-[var(--accent)]"
+                    ? "font-semibold text-[var(--fg)]"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >

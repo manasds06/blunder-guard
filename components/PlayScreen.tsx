@@ -1,17 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GameBoard } from "@/components/GameBoard";
+import { Board } from "@/components/Board";
 import { ActionBar } from "@/components/ActionBar";
 import { BotSetup } from "@/components/BotSetup";
 import { PlayerBar } from "@/components/PlayerBar";
 import { MoveList } from "@/components/MoveList";
 import { CoachBanner } from "@/components/CoachBanner";
-import { TurnHeat } from "@/components/TurnHeat";
+import { TurnLight } from "@/components/TurnLight";
 import { CoachPanel } from "@/components/CoachPanel";
 import { CoachSettings } from "@/components/CoachSettings";
 import { BlunderCheckModal } from "@/components/BlunderCheckModal";
-import { BANDS } from "@/lib/chess/heat";
+import { duskOf } from "@/lib/coach/light";
 import { useChessGame, type GameStatus } from "@/hooks/useChessGame";
 import { useCoach } from "@/hooks/useCoach";
 import { useRisk } from "@/hooks/useRisk";
@@ -74,7 +74,6 @@ export function PlayScreen() {
   } | null>(null);
   const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null);
   const [checking, setChecking] = useState(false);
-  const [heatOn, setHeatOn] = useState(true);
   const [availableLlms, setAvailableLlms] = useState<LlmProviderId[]>([]);
   /** The verdict whose banner was closed; a newer verdict shows again */
   const [dismissed, setDismissed] = useState<MistakeReport | null>(null);
@@ -102,6 +101,7 @@ export function PlayScreen() {
     enabled: riskAlertsOn && game.engineReady && game.isPlayersTurn && !gameOver,
   });
 
+  const reading = readings.at(-1)?.logit ?? null;
   const latest = coach.latestItem;
   const showBanner = latest != null && latest.report !== dismissed;
 
@@ -214,10 +214,74 @@ export function PlayScreen() {
           : "waiting";
 
   return (
-    <div className="play-grid mx-auto w-full max-w-[86rem] px-4 py-4">
+    <div className="play-grid mx-auto w-full max-w-[86rem] px-4 pb-6 pt-2">
+      {/* ——— Board column ——— */}
+      <div className="board-width mx-auto flex [grid-area:board] flex-col items-center gap-2">
+        <PlayerBar
+          name={botName}
+          subtitle={botSubtitle}
+          note={
+            // Lives inside the bar so that it never moves the board
+            <span role="status" className="font-bold text-[var(--fg)]" data-testid="risk-alert">
+              {risky && <>Tricky position<span className="hidden sm:inline">. Take your time.</span></>}
+            </span>
+          }
+          active={game.status === "thinking"}
+          thinking={game.status === "thinking"}
+          statusText={botStatusText(
+            game.engineReady,
+            game.status,
+            game.botError,
+            gameOver
+              ? resultText(game.status, game.liveFen, game.playerColor, game.history)
+              : "",
+          )}
+          statusTestId="game-status"
+        />
+
+        <div className="w-full pt-[5%]" data-testid="game-board" data-low={risky || undefined}>
+          <Board
+            id="play"
+            fen={game.fen}
+            orientation={game.playerColor === "w" ? "white" : "black"}
+            movable={game.isPlayersTurn && !checking && !pendingMove}
+            lastMove={game.coachReviewActive ? null : game.lastMove}
+            arrow={game.hintArrow}
+            onMove={onMove}
+            dusk={reading === null ? 0 : duskOf(reading)}
+            lightsPage
+          />
+        </div>
+
+        <PlayerBar
+          name="You"
+          subtitle={game.playerColor === "w" ? "White" : "Black"}
+          active={
+            game.isPlayersTurn && game.status === "playing" && !checking
+          }
+          statusText={yourStatus}
+          statusTestId="turn-indicator"
+        />
+
+        <div className="w-full">
+          <ActionBar
+            status={game.status}
+            hintsRemaining={game.hintsRemaining}
+            onNewGame={() => leaving(() => game.newGame())}
+            onResign={() => leaving(game.resign)}
+            onTakeback={() => leaving(game.takeback)}
+            onHint={() => void game.requestHint()}
+          />
+        </div>
+
+        {gameOver && game.botLine && (
+          <p className="text-sm text-[var(--accent)]">“{game.botLine}”</p>
+        )}
+      </div>
+
       {/* ——— What to know right now ——— */}
-      <section className="flex min-w-0 flex-col gap-5 [grid-area:say]">
-        <TurnHeat readings={readings} playersTurn={game.isPlayersTurn && !gameOver} live={riskAlertsOn} />
+      <section className="flex min-w-0 flex-col gap-4 [grid-area:say]">
+        <TurnLight readings={readings} playersTurn={game.isPlayersTurn && !gameOver} live={riskAlertsOn} />
         <CoachBanner
           report={showBanner ? latest?.report : undefined}
           explanation={
@@ -255,91 +319,17 @@ export function PlayScreen() {
             Back to the live position
           </button>
         )}
-
-        {heatOn && (
-          <div className="mt-auto hidden xl:block" aria-hidden>
-            <div className="flex overflow-hidden rounded-full">
-              {BANDS.map((c) => <span key={c} className="h-3 flex-1" style={{ background: c }} />)}
-            </div>
-            <p className="mt-2 flex justify-between text-sm text-[var(--muted)]"><span>Quiet</span><span>Contested</span></p>
-          </div>
-        )}
       </section>
-
-      {/* ——— Board column ——— */}
-      <div className="board-width mx-auto flex [grid-area:board] flex-col items-center gap-2">
-        <PlayerBar
-          name={botName}
-          subtitle={botSubtitle}
-          hue={persona?.hue ?? 45}
-          initial={botName.slice(0, 1)}
-          note={
-            // Lives inside the bar so that it never moves the board
-            <span role="status" className="font-bold text-[var(--accent)]" data-testid="risk-alert">
-              {risky && <>Tricky position<span className="hidden sm:inline">. Take your time.</span></>}
-            </span>
-          }
-          active={game.status === "thinking"}
-          thinking={game.status === "thinking"}
-          statusText={botStatusText(
-            game.engineReady,
-            game.status,
-            game.botError,
-            gameOver
-              ? resultText(game.status, game.liveFen, game.playerColor, game.history)
-              : "",
-          )}
-          statusTestId="game-status"
-        />
-
-        <GameBoard
-          fen={game.fen}
-          orientation={game.playerColor === "w" ? "white" : "black"}
-          allowMoves={game.isPlayersTurn && !checking && !pendingMove}
-          lastMove={game.coachReviewActive ? null : game.lastMove}
-          hintArrow={game.hintArrow}
-          onMove={onMove}
-          hot={risky}
-          heat={heatOn}
-        />
-
-        <PlayerBar
-          name="You"
-          subtitle={game.playerColor === "w" ? "White" : "Black"}
-          hue={null}
-          initial="Y"
-          active={
-            game.isPlayersTurn && game.status === "playing" && !checking
-          }
-          statusText={yourStatus}
-          statusTestId="turn-indicator"
-        />
-
-        <div className="w-full">
-          <ActionBar
-            status={game.status}
-            hintsRemaining={game.hintsRemaining}
-            onNewGame={() => leaving(() => game.newGame())}
-            onResign={() => leaving(game.resign)}
-            onTakeback={() => leaving(game.takeback)}
-            onHint={() => void game.requestHint()}
-          />
-        </div>
-
-        {gameOver && game.botLine && (
-          <p className="text-sm text-[var(--accent)]">“{game.botLine}”</p>
-        )}
-      </div>
 
       {/* ——— Tabbed sidebar ——— */}
       <aside className="flex min-w-0 flex-col [grid-area:side]">
-        <div className="card flex min-h-[20rem] flex-1 flex-col overflow-hidden">
-          <div className="flex justify-between border-b px-2 border-[var(--border)]">
+        <div className="flex min-h-[16rem] flex-1 flex-col">
+          <div className="flex gap-5 border-b border-[var(--border-strong)]">
             {TABS.map((t) => (
               <button
                 key={t}
                 type="button"
-                className={`relative px-1.5 py-2.5 capitalize tabular text-[0.875rem] transition-colors ${
+                className={`relative py-2 capitalize tabular text-[0.875rem] transition-colors ${
                   tab === t
                     ? "text-[var(--fg)]"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
@@ -349,14 +339,14 @@ export function PlayScreen() {
               >
                 {t}
                 {tab === t && (
-                  <span className="absolute inset-x-1.5 bottom-0 h-0.5 bg-[var(--accent)]" />
+                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-[var(--fg)]" />
                 )}
               </button>
             ))}
           </div>
 
           {/* Keep all tabs mounted so state (settings, scroll) survives switches */}
-          <div className="flex-1 overflow-y-auto p-3">
+          <div className="flex-1 pt-3">
             <div className={tab === "coach" ? "" : "hidden"}>
               <CoachPanel
                 items={coach.items}
@@ -406,7 +396,6 @@ export function PlayScreen() {
                 onChange={(s) => {
                   setBlunderCheckOn(s.blunderCheckMode);
                   setRiskAlertsOn(s.riskAlerts ?? true);
-                  setHeatOn(s.heat ?? true);
                 }}
               />
             </div>

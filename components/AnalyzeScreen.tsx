@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { HeatBoard } from "@/components/HeatBoard";
-import { boardTheme } from "@/lib/ui/board";
+import { Board } from "@/components/Board";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
-import { HeatStrip } from "@/components/HeatStrip";
+import { ShadowStrip } from "@/components/ShadowStrip";
+import { duskOf } from "@/lib/coach/light";
 import { useReadings, type Turn } from "@/hooks/useRisk";
 import { analyzeGame, clampEvalCp } from "@/lib/analysis/analyzer";
 import type { AnalysisResult } from "@/lib/analysis/types";
@@ -88,27 +88,63 @@ export function AnalyzeScreen() {
     return move?.fenAfter ?? "start";
   }, [result, cursor]);
 
-  const boardOptions = useMemo(
-    () => ({
-      id: "analyze-board",
-      position: fen === "start" ? undefined : fen,
-      boardOrientation: ((result?.userColor ?? color) === "w" ? "white" : "black") as "white" | "black",
-      ...boardTheme,
-      allowDragging: false,
-    }),
-    [fen, result, color],
-  );
+  const reading = readings.find((r) => r.ply === turnAt)?.logit ?? null;
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <div className="flex flex-col gap-4">
         <div>
-          <h1 className="mt-1 text-4xl font-bold tracking-[-0.035em]">
+          <h1 className="mt-1 text-4xl font-semibold tracking-[-0.035em]">
             Analyze
           </h1>
         </div>
+        <div className="flex flex-col items-center gap-3">
+          <div className="board-width pt-[3%]">
+            <Board
+              id="analyze-board"
+              fen={fen === "start" ? START_FEN : fen}
+              orientation={(result?.userColor ?? color) === "w" ? "white" : "black"}
+              dusk={reading === null ? 0 : duskOf(reading)}
+              lightsPage
+            />
+          </div>
+          {result && (
+            <div className="flex items-center gap-3 tabular text-sm">
+              <button
+                type="button"
+                className="btn btn-ghost px-2.5 py-1"
+                onClick={() => setCursor((c) => Math.max(0, c - 1))}
+              >
+                ←
+              </button>
+              <span className="text-[var(--muted)]">
+                move{" "}
+                <span className="text-[var(--fg)]">
+                  {cursor + 1}/{result.moves.length}
+                </span>{" "}
+                · accuracy{" "}
+                <span className="text-[var(--fg)]">{result.accuracy}%</span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost px-2.5 py-1"
+                onClick={() =>
+                  setCursor((c) =>
+                    Math.min((result?.moves.length ?? 1) - 1, c + 1),
+                  )
+                }
+              >
+                →
+              </button>
+            </div>
+          )}
+          {result && <EvalGraph result={result} cursor={cursor} onJump={setCursor} />}
+        </div>
+      </div>
+
+      <aside className={`flex min-w-0 flex-col gap-4 ${result ? "" : "max-lg:order-first"}`}>
         <textarea
-          className="field min-h-32 w-full bg-[var(--panel)] p-3 tabular text-sm leading-relaxed"
+          className="field min-h-24 w-full bg-[var(--panel)] p-3 tabular text-sm leading-relaxed"
           placeholder="Paste a PGN here…"
           value={pgn}
           onChange={(e) => setPgn(e.target.value)}
@@ -189,54 +225,13 @@ export function AnalyzeScreen() {
           </div>
         )}
 
-        <div className="flex flex-col items-center gap-3">
-          <div className="board-width">
-          <HeatBoard fen={fen === "start" ? START_FEN : fen} orientation={(result?.userColor ?? color) === "w" ? "white" : "black"}>
-            <Chessboard options={boardOptions} />
-          </HeatBoard>
-        </div>
-          {result && (
-            <div className="flex items-center gap-3 tabular text-sm">
-              <button
-                type="button"
-                className="btn btn-ghost px-2.5 py-1"
-                onClick={() => setCursor((c) => Math.max(0, c - 1))}
-              >
-                ←
-              </button>
-              <span className="text-[var(--muted)]">
-                move{" "}
-                <span className="text-[var(--fg)]">
-                  {cursor + 1}/{result.moves.length}
-                </span>{" "}
-                · accuracy{" "}
-                <span className="text-[var(--fg)]">{result.accuracy}%</span>
-              </span>
-              <button
-                type="button"
-                className="btn btn-ghost px-2.5 py-1"
-                onClick={() =>
-                  setCursor((c) =>
-                    Math.min((result?.moves.length ?? 1) - 1, c + 1),
-                  )
-                }
-              >
-                →
-              </button>
-            </div>
-          )}
-          {result && <EvalGraph result={result} cursor={cursor} onJump={setCursor} />}
-        </div>
-      </div>
-
-      <aside className="flex flex-col gap-4">
         {result && (
           <>
-            <section className="card overflow-hidden" data-testid="analyze-heat">
+            <section className="card overflow-hidden" data-testid="analyze-light">
               <div className="px-4 pb-2 pt-3">
-                <h2 className="text-xl font-bold leading-tight">Where it got hot</h2>
+                <h2 className="text-xl font-semibold leading-tight">Where the sun got low</h2>
                 <p className="text-sm text-[var(--muted)]">
-                  One bar for each of your turns. Orange and yellow mark positions where players at your level often blunder.
+                  One post for each of your turns. The longer its shadow, the more often players at your level blunder there.
                 </p>
                 <label className="mt-2 flex items-center gap-2 text-sm">
                   Your rating
@@ -246,7 +241,7 @@ export function AnalyzeScreen() {
                 </label>
               </div>
               <div className="px-4 pb-4 pt-2">
-                <HeatStrip readings={readings} verdicts={verdicts} selected={turnAt} onSelect={setCursor} />
+                <ShadowStrip readings={readings} verdicts={verdicts} selected={turnAt} onSelect={setCursor} />
               </div>
             </section>
             <div className="card p-4">

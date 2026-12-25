@@ -116,8 +116,8 @@ test("a tricky position is announced, and the alert can be turned off", async ({
   await seedGame(page, QUIET_GAME);
   const alert = page.getByTestId("risk-alert");
   await expect(alert).toContainText("Tricky position");
-  await expect(page.getByTestId("turn-heat")).toContainText("It’s hot in here");
-  await expect(page.locator(".heat-board")).toHaveAttribute("data-hot", "true");
+  await expect(page.getByTestId("turn-light")).toContainText("The sun is low");
+  await expect(page.getByTestId("game-board")).toHaveAttribute("data-low", "true");
   const barHeight = () => page.getByTestId("risk-alert").evaluate((e) => e.parentElement!.parentElement!.offsetHeight);
   const withAlert = await barHeight();
   await page.getByTestId("tab-settings").click();
@@ -142,9 +142,9 @@ test("a tricky position is announced, and the alert can be turned off", async ({
 test("a safe position shows no alert, and neither does the opening", async ({ page }) => {
   await stubRisk(page, -5);
   await seedGame(page, QUIET_GAME);
-  await expect(page.getByTestId("turn-heat")).toContainText("Cool and calm");
+  await expect(page.getByTestId("turn-light")).toContainText("Clear morning");
   await expect(page.getByTestId("risk-alert")).toBeEmpty();
-  await expect(page.locator(".heat-board")).not.toHaveAttribute("data-hot");
+  await expect(page.getByTestId("game-board")).not.toHaveAttribute("data-low");
   // Fresh page, first move, and a model that would call anything risky
   await page.unroute("**/models/blunder-trees.json");
   await stubRisk(page, 5);
@@ -157,19 +157,51 @@ test("a safe position shows no alert, and neither does the opening", async ({ pa
   await expect(page.getByTestId("risk-alert")).toBeEmpty();
 });
 
-/** How many different colors the heat picture has */
-const colors = (page: Page) =>
-  page.locator(".heat-board canvas").evaluate((c: HTMLCanvasElement) => {
-    const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
-    return new Set(new Uint32Array(data.buffer)).size;
-  });
+const dusk = (page: Page) => page.evaluate(() => Number(document.documentElement.style.getPropertyValue("--dusk")));
 
-test("the board shows heat, and it can be turned off for good", async ({ page }) => {
-  await seedGame(page, ["e4", "e5", "Nf3", "Nf6", "Nxe5", "d6"]);
-  await expect.poll(() => colors(page)).toBeGreaterThan(4);
-  await page.getByTestId("tab-settings").click();
-  await page.getByTestId("heat-toggle").uncheck();
-  await expect.poll(() => colors(page)).toBeLessThan(3);
+test("the 3D board draws every piece where the game says it is", async ({ page }) => {
   await openPlay(page);
-  await expect.poll(() => colors(page)).toBeLessThan(3);
+  const canvas = page.locator('[data-board="play"] canvas');
+  await expect(canvas).toHaveAttribute("data-settled", "true", { timeout: 20_000 });
+  expect(await dusk(page)).toBe(0);
+  await expect(page.locator('[data-board="play"] [data-piece]')).toHaveCount(32);
+});
+
+test("a piece can be moved with the keyboard", async ({ page }) => {
+  await openPlay(page);
+  await page.getByRole("button", { name: "e2, white pawn" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "e4, can move here" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-square="e4"] [data-piece="wP"]')).toHaveCount(1, { timeout: 15_000 });
+});
+
+test("a tall piece can be picked up by its head", async ({ page }) => {
+  await seedGame(page, ["e4", "e5", "d4", "d5"]);
+  // The queen's head stands in front of d2, which is empty now and one of its moves
+  const [d1, d2] = [(await page.locator('[data-square="d1"]').boundingBox())!, (await page.locator('[data-square="d2"]').boundingBox())!];
+  await page.mouse.click(d1.x + d1.width / 2, d2.y + d2.height * 0.8);
+  await expect(page.locator('[data-square="d1"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the flat board setting is remembered, and moves work there too", async ({ page }) => {
+  await openPlay(page);
+  await page.getByTestId("tab-settings").click();
+  await page.getByTestId("flat-toggle").check();
+  await expect(page.locator("[data-flat]")).toBeVisible();
+  await openPlay(page);
+  await expect(page.locator("[data-flat]")).toBeVisible();
+  await drag(page, "e2", "e4");
+  await expect(page.locator('[data-square="e4"] [data-piece="wP"]')).toHaveCount(1, { timeout: 15_000 });
+});
+
+test("without 3D graphics the flat board takes over", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === "webgl2" ? null : (real as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof real;
+  });
+  await openPlay(page);
+  await expect(page.locator("[data-flat]")).toBeVisible();
 });
