@@ -68,15 +68,14 @@ export function RatingLight({ fen, readings }: { fen: string; readings: { elo: n
   const [index, setIndex] = useState(0);
   const { elo, logit } = readings[index]!;
   return (
-    <section className="mx-auto grid w-full max-w-6xl items-center gap-x-20 gap-y-12 px-4 py-20 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <section className="mx-auto grid w-full max-w-[86rem] items-center gap-x-20 gap-y-10 px-4 py-20 md:grid-cols-2">
       <Board id="rating-board" fen={fen} dusk={duskOf(logit)} />
       <div>
         <h2 className="max-w-[18ch] text-3xl font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[2.75rem]">
-          It’s later in the day for some players
+          The same position is riskier for beginners
         </h2>
         <p className="mt-4 max-w-[48ch] text-lg leading-relaxed text-[var(--muted)]">
-          White to move, from a real Lichess game. The same position is much riskier for a beginner. Move the slider and
-          watch the shadows.
+          White to move, from a real Lichess game. Move the slider to change the player’s rating, and watch the shadows.
         </p>
         <label htmlFor="home-elo" className="mt-8 block text-2xl font-semibold tabular">
           Rated {elo}

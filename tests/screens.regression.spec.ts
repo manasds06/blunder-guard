@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { Chess } from "chess.js";
 import { LOCAL_PUZZLES } from "../lib/puzzles/bank";
-import { drag, tap } from "./helpers";
+import { drag, seedGame, tap } from "./helpers";
 
 for (const path of ["/", "/play", "/puzzles", "/analyze", "/openings", "/dashboard"]) {
   test(`${path} fits a phone without sideways scrolling`, async ({ page }) => {
@@ -107,4 +107,34 @@ test("the home page game can be paused", async ({ page }) => {
   expect(before.length).toBeGreaterThan(64);
   await page.waitForTimeout(1800);
   expect(await pieces()).toBe(before);
+});
+
+test("the home page offers to continue an unfinished game", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Play a game" })).toBeVisible();
+  await seedGame(page, ["e4", "e5"]);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Continue your game" }).click();
+  await expect(page.getByTestId("move-list")).toHaveText("1.e4e5");
+});
+
+test("the dashboard guides a new player, and shows the trend once there are games", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your progress will show up here");
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok) => {
+      const q = indexedDB.open("blunder-guard-stats");
+      q.onsuccess = () => ok(q.result);
+    });
+    const t = db.transaction("gameStats", "readwrite");
+    [6, 4, 5, 3, 4, 3, 2, 3, 1, 1].forEach((blunders, i) =>
+      t.objectStore("gameStats").put({ id: `g${i}`, result: i % 3 ? "win" : "loss", botElo: i < 5 ? 600 : 800, blunders, date: Date.now() - (10 - i) * 864e5 }));
+    await new Promise((ok) => (t.oncomplete = ok));
+    db.close();
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 blunders a game");
+  await expect(page.getByText("down from 4.4 in the 5 before")).toBeVisible();
+  await page.getByRole("button", { name: /: 6 blunders/ }).hover();
+  await expect(page.locator("figcaption").first()).toContainText("6 blunders against a 600 opponent");
 });

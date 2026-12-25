@@ -81,7 +81,7 @@ test("a win is announced, recorded and can be analyzed later", async ({ page }) 
   await expect(page.getByTestId("biggest-lesson")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("new-game").click();
   await page.goto("/dashboard");
-  await expect(page.getByText("100% (1/1)")).toBeVisible();
+  await expect(page.getByText("1 of 1")).toBeVisible();
   await page.goto("/analyze");
   await page.getByRole("button", { name: "Analyze my last game" }).click();
   await expect(page.getByTestId("pgn-input")).toHaveValue(/Qxf7#/);
