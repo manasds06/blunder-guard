@@ -30,8 +30,12 @@ move the human actually played. Then I trained a model to do better.
   Picking randomly among the engine's top lines doesn't make mistakes look
   human; it makes moves nobody plays.
 - **One network for every rating.** The player's Elo is an input, so the same
-  0.5M-parameter ResNet plays like a 600 or a 1900. It does best at low
-  ratings: 34% at 600 Elo, against 17% for the old bot.
+  0.5M-parameter ResNet predicts moves for a 600 or a 1900. Its lead is
+  biggest at low ratings: 34% at 600 Elo, against 17% for the old bot.
+- **Known limit: the setting changes style, not measured strength.** In 750
+  games between bots, the 600, 1000, 1400 and 1900 settings all came out about
+  equally strong. The older Stockfish-style bots are much stronger than their
+  labels. Numbers and next steps: [what ML to build next](./docs/ML_NEXT_STEPS.md).
 - **No leakage, and it generalises.** Train/val is split by game, and the test
   set is a later month: 41.2% on held-out September games, 40.9% in October.
 - **Runs in the browser.** Exported to ONNX (2 MB) and run with
@@ -52,7 +56,7 @@ Stockfish does the judging and the language model only does the wording, because
 
 That last check exists because an earlier version told players to make impossible moves. Themes fired on good moves, a back-rank warning fired in the opening, and moves were shown in engine notation for the wrong side. Each case is now a unit test.
 
-The rest of the app: rated puzzles that come back on a spaced-repetition schedule when you miss them, full-game analysis from a PGN with an eval graph and the three biggest mistakes, and an openings page for practising repertoire lines.
+The rest of the app: 300 puzzles mined from real games (their ratings are estimates) that come back on a spaced-repetition schedule when you miss them, full-game analysis from a PGN with an eval graph and the three biggest mistakes, and an openings page for practising repertoire lines.
 
 ## Quick start
 
@@ -86,6 +90,7 @@ If Ollama is down, Explain falls back to built-in templates.
 | `npm run build` | Production build |
 | `npm run test:unit` | Unit tests, including the encoder parity check against the Python training code |
 | `npm run test:smoke` | Playwright play-page smoke |
+| `npx playwright test` | All browser tests: regressions and three full games. Set `PW_CHANNEL=chrome` to use installed Chrome, `PW_PORT` to change the port. If it sits idle after the last test passes, a Playwright worker failed to exit: stop it with Ctrl-C |
 
 **ML** (Python 3.12, in `ml/`; `uv venv .venv && uv pip install -e ".[dev]" torch onnx onnxscript onnxruntime`):
 
@@ -97,10 +102,14 @@ If Ollama is down, Explain falls back to built-in templates.
 | `python eval_model.py ...` | Score a checkpoint on the same positions as the baseline |
 | `python export_onnx.py ...` | Export to `public/models/`, check parity, write the TS fixture |
 | `python make_chart.py ...` | Draw the README chart |
-| `pytest` | 34 tests: encoding round-trips, pipeline, baseline maths, model |
+| `python match.py --pairs app@400:sf@1320 --games 30` | Elo harness: play bots against each other, rate them with 95% intervals |
+| `python mine_puzzles.py` | Mine tactics puzzles from local games, checked by Stockfish |
+| `python pilot_blunder_residual.py` | Pilot: can we predict a blunder before it happens? |
+| `pytest` | 42 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
 
 ## Docs
 
 - [Architecture](./docs/ARCHITECTURE.md)
 - [Learning log](./docs/LEARNING_LOG.md)
+- [What ML to build next](./docs/ML_NEXT_STEPS.md)
 - Plans live in the parent `ChessTrainer/plans/` folder
