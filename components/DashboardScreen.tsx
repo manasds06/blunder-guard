@@ -26,12 +26,11 @@ export function DashboardScreen() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <p className="label">progress</p>
-      <h1 className="mt-1 font-[family-name:var(--font-display)] text-3xl font-medium tracking-tight">
+      <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl font-medium italic">
         Dashboard
       </h1>
       <p className="mt-2 text-sm text-[var(--muted)]">
-        Blunders per game is the hero metric — fewer hangs, higher strength.
+        The number to watch is blunders per game. When it falls, your strength rises.
       </p>
 
       {data.empty && (
@@ -40,7 +39,7 @@ export function DashboardScreen() {
         </p>
       )}
 
-      <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
+      <div className="mt-8 grid gap-px overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
         <Stat
           label="estimated strength"
           value={data.estimatedStrength ? `${data.estimatedStrength}` : "—"}
@@ -50,7 +49,7 @@ export function DashboardScreen() {
       </div>
 
       <section className="mt-10">
-        <p className="label mb-3">blunders per game</p>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl font-medium">Blunders per game</h2>
         <Sparkline
           points={data.blundersPerGame.map((b) => b.blunders)}
           color="var(--danger)"
@@ -59,7 +58,7 @@ export function DashboardScreen() {
       </section>
 
       <section className="mt-10">
-        <p className="label mb-3">puzzle rating</p>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl font-medium">Puzzle rating</h2>
         <Sparkline
           points={data.puzzleRatingHistory.map((p) => p.rating)}
           color="var(--accent)"
@@ -68,7 +67,7 @@ export function DashboardScreen() {
       </section>
 
       <section className="mt-10">
-        <p className="label mb-3">win rate by bot elo</p>
+        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl font-medium">Win rate by bot elo</h2>
         {data.winRateByElo.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No games recorded yet.</p>
         ) : (
@@ -78,7 +77,7 @@ export function DashboardScreen() {
               return (
                 <li
                   key={row.elo}
-                  className="flex items-center gap-3 font-[family-name:var(--font-mono)] text-xs"
+                  className="flex items-center gap-3 tabular text-sm"
                 >
                   <span className="w-12">{row.elo}</span>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
@@ -104,7 +103,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-[var(--panel)] p-5">
       <p className="label">{label}</p>
-      <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-medium tracking-tight">
+      <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-medium">
         {value}
       </p>
     </div>
@@ -138,7 +137,7 @@ function Sparkline({
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="w-full max-w-xl rounded-lg border border-[var(--border)] bg-[var(--panel)]"
+      className="w-full max-w-xl rounded-[3px] border border-[var(--border)] bg-[var(--panel)]"
     >
       <polyline fill="none" stroke={color} strokeWidth={1.5} points={pts} />
     </svg>

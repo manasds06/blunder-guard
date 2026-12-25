@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ChartFrame } from "@/components/ChartFrame";
+import { boardTheme } from "@/lib/ui/board";
 import { Chessboard } from "react-chessboard";
+import { DepthTrace } from "@/components/DepthTrace";
+import { useReadings, type Turn } from "@/hooks/useRisk";
 import { analyzeGame, clampEvalCp } from "@/lib/analysis/analyzer";
 import type { AnalysisResult } from "@/lib/analysis/types";
 import { explainMistake } from "@/lib/coach/explainer";
@@ -23,6 +27,19 @@ export function AnalyzeScreen() {
   const [cursor, setCursor] = useState(0);
   const [explanations, setExplanations] = useState<Record<number, string>>({});
   const [keyLesson, setKeyLesson] = useState<string>();
+  const [elo, setElo] = useState(1000);
+  const turns = useMemo<Turn[]>(
+    () => (result?.moves ?? []).flatMap((m) =>
+      m.report ? [{ ply: m.ply, fen: m.fenBefore, evaluation: m.report.evalBefore }] : [],
+    ),
+    [result],
+  );
+  const readings = useReadings(turns, elo);
+  const verdicts = Object.fromEntries(
+    (result?.moves ?? []).flatMap((m) => (m.classification ? [[m.ply, m.classification]] : [])),
+  );
+  // On the opponent's moves the boat waits at your last turn
+  const boatAt = turns.filter((t) => t.ply <= cursor).at(-1)?.ply ?? turns[0]?.ply;
 
   async function runAnalysis(sourcePgn: string, side: "w" | "b") {
     setRunning(true);
@@ -73,33 +90,22 @@ export function AnalyzeScreen() {
       id: "analyze-board",
       position: fen === "start" ? undefined : fen,
       boardOrientation: ((result?.userColor ?? color) === "w" ? "white" : "black") as "white" | "black",
-      darkSquareStyle: { backgroundColor: "#3d3d47" },
-      lightSquareStyle: { backgroundColor: "#8a8a96" },
-      darkSquareNotationStyle: { color: "#8a8a96", fontSize: "11px" },
-      lightSquareNotationStyle: { color: "#3d3d47", fontSize: "11px" },
-      boardStyle: {
-        width: "100%",
-        maxWidth: "480px",
-        borderRadius: "8px",
-        overflow: "hidden",
-        border: "1px solid var(--border-strong)",
-      },
+      ...boardTheme,
       allowDragging: false,
     }),
     [fen, result, color],
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_320px]">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <div className="flex flex-col gap-4">
         <div>
-          <p className="label">full-game review</p>
-          <h1 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-medium tracking-tight">
+          <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl font-medium italic">
             Analyze
           </h1>
         </div>
         <textarea
-          className="field min-h-32 w-full bg-[var(--panel)] p-3 font-[family-name:var(--font-mono)] text-xs leading-relaxed"
+          className="field min-h-32 w-full bg-[var(--panel)] p-3 tabular text-sm leading-relaxed"
           placeholder="Paste a PGN here…"
           value={pgn}
           onChange={(e) => setPgn(e.target.value)}
@@ -174,7 +180,6 @@ export function AnalyzeScreen() {
         {keyLesson && (
           <div
             className="card p-4"
-            style={{ borderLeft: "2px solid var(--accent)" }}
           >
             <p className="label text-[var(--accent)]">one key lesson</p>
             <p className="mt-2 text-sm leading-relaxed">{keyLesson}</p>
@@ -182,11 +187,13 @@ export function AnalyzeScreen() {
         )}
 
         <div className="flex flex-col items-center gap-3">
-          <div className="w-full max-w-[480px] aspect-square">
+          <div className="board-width">
+          <ChartFrame>
             <Chessboard options={boardOptions} />
-          </div>
+          </ChartFrame>
+        </div>
           {result && (
-            <div className="flex items-center gap-3 font-[family-name:var(--font-mono)] text-xs">
+            <div className="flex items-center gap-3 tabular text-sm">
               <button
                 type="button"
                 className="btn btn-ghost px-2.5 py-1"
@@ -222,6 +229,21 @@ export function AnalyzeScreen() {
       <aside className="flex flex-col gap-4">
         {result && (
           <>
+            <section className="card overflow-hidden" data-testid="analyze-depth">
+              <div className="px-4 pb-2 pt-3">
+                <h2 className="font-[family-name:var(--font-display)] text-2xl font-medium italic leading-tight">Your passage</h2>
+                <p className="text-sm text-[var(--muted)]">
+                  Above the dashed line, players at your level often blunder. A cross is a mistake and a wreck is a blunder.
+                </p>
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  Your rating
+                  <select className="field py-1" value={elo} onChange={(e) => setElo(Number(e.target.value))}>
+                    {[600, 800, 1000, 1200, 1400, 1600, 1800].map((r) => <option key={r}>{r}</option>)}
+                  </select>
+                </label>
+              </div>
+              <DepthTrace readings={readings} verdicts={verdicts} at={boatAt} onSelect={setCursor} />
+            </section>
             <div className="card p-4">
               <p className="label mb-3">top mistakes</p>
               {result.topMistakes.length === 0 && (
@@ -232,7 +254,7 @@ export function AnalyzeScreen() {
                   key={`${m.san}-${idx}`}
                   className="mb-3 border-b border-[var(--border)] pb-3 text-sm last:mb-0 last:border-0 last:pb-0"
                 >
-                  <p className="font-[family-name:var(--font-mono)] text-xs">
+                  <p className="tabular text-sm">
                     <span className="text-[var(--fg)]">{m.san}</span>{" "}
                     <span className="text-[var(--danger)]">
                       {m.classification.toLowerCase()}
@@ -241,13 +263,13 @@ export function AnalyzeScreen() {
                       {(m.swingCp / 100).toFixed(1)}p
                     </span>
                   </p>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
+                  <p className="mt-1 text-sm text-[var(--muted)]">
                     Best: {uciToSan(m.fenBefore, m.bestMove) ?? "—"}
                     {m.theme !== "none" ? ` · ${m.theme.replaceAll("_", " ")}` : ""}
                   </p>
                   <button
                     type="button"
-                    className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.6875rem] text-[var(--accent)] hover:underline"
+                    className="mt-1.5 tabular text-[0.9375rem] text-[var(--accent)] hover:underline"
                     onClick={() => {
                       void (async () => {
                         const settings = await loadSettings();
@@ -256,17 +278,17 @@ export function AnalyzeScreen() {
                       })();
                     }}
                   >
-                    explain →
+                    Explain
                   </button>
                   {explanations[idx] && (
-                    <p className="mt-2 text-xs leading-relaxed text-[var(--fg)]/85">
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--fg)]/85">
                       {explanations[idx]}
                     </p>
                   )}
                 </div>
               ))}
             </div>
-            <div className="card max-h-80 overflow-y-auto p-3 font-[family-name:var(--font-mono)] text-xs leading-relaxed">
+            <div className="card max-h-80 overflow-y-auto p-3 tabular text-sm leading-relaxed">
               {result.moves.map((m) => (
                 <button
                   key={m.ply}
@@ -274,7 +296,7 @@ export function AnalyzeScreen() {
                   className={`mr-1 inline-block rounded px-1 transition-colors ${
                     cursor === m.ply
                       ? "bg-[var(--accent)] text-[var(--bg)]"
-                      : "hover:bg-white/5"
+                      : "hover:bg-[var(--hover)]"
                   }`}
                   onClick={() => setCursor(m.ply)}
                 >
@@ -326,7 +348,7 @@ function EvalGraph({
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="w-full max-w-[480px] cursor-crosshair rounded-lg border border-[var(--border)] bg-[var(--panel)]"
+      className="board-width cursor-crosshair rounded-[3px] border border-[var(--border)] bg-[var(--panel)]"
       onClick={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -335,10 +357,10 @@ function EvalGraph({
       }}
       data-testid="eval-graph"
     >
-      <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke="#1f1f26" />
+      <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke="var(--border-strong)" />
       <polyline
         fill="none"
-        stroke="#dfa93f"
+        stroke="var(--accent)"
         strokeWidth={1.5}
         points={pts.join(" ")}
       />
@@ -347,7 +369,7 @@ function EvalGraph({
         y1={0}
         x2={cursorX}
         y2={h}
-        stroke="#70707c"
+        stroke="var(--fg)"
         strokeDasharray="3"
       />
     </svg>

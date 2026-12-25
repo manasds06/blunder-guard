@@ -49,7 +49,7 @@ export function BotSetup({
       <div className="flex flex-col gap-1.5">
         <span className="label">opponent</span>
         <div
-          className="grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border)]"
+          className="grid grid-cols-2 overflow-hidden rounded-[3px] border border-[var(--border)]"
           role="radiogroup"
           aria-label="opponent style"
           data-testid="bot-style"
@@ -60,10 +60,10 @@ export function BotSetup({
               type="button"
               role="radio"
               aria-checked={botStyle === s.id}
-              className={`px-2 py-[0.4rem] text-[0.8125rem] transition-colors ${
+              className={`px-2 py-[0.4rem] text-[0.9375rem] transition-colors ${
                 botStyle === s.id
                   ? "bg-[var(--fg)] font-medium text-[var(--bg)]"
-                  : "text-[var(--muted)] hover:bg-white/5 hover:text-[var(--fg)]"
+                  : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               }`}
               onClick={() => onBotStyle(s.id)}
             >
@@ -71,7 +71,7 @@ export function BotSetup({
             </button>
           ))}
         </div>
-        <p className="text-[0.75rem] text-[var(--muted)]">{style.blurb}</p>
+        <p className="text-[0.875rem] text-[var(--muted)]">{style.blurb}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -94,7 +94,7 @@ export function BotSetup({
         <div className="flex flex-col gap-1.5">
           <span className="label">you play</span>
           <div
-            className="grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border)]"
+            className="grid grid-cols-2 overflow-hidden rounded-[3px] border border-[var(--border)]"
             role="radiogroup"
             data-testid="player-color"
           >
@@ -104,10 +104,10 @@ export function BotSetup({
                 type="button"
                 role="radio"
                 aria-checked={playerColor === c}
-                className={`px-2 py-[0.4rem] text-[0.8125rem] transition-colors ${
+                className={`px-2 py-[0.4rem] text-[0.9375rem] transition-colors ${
                   playerColor === c
                     ? "bg-[var(--fg)] font-medium text-[var(--bg)]"
-                    : "text-[var(--muted)] hover:bg-white/5 hover:text-[var(--fg)]"
+                    : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
                 }`}
                 onClick={() => onColor(c)}
               >
@@ -126,35 +126,35 @@ export function BotSetup({
               key={p.id}
               type="button"
               onClick={() => onSelectPersonality(p)}
-              className={`flex items-center gap-3 rounded-md border p-2 text-left transition-colors ${
+              className={`flex items-center gap-3 rounded-[3px] border p-2 text-left transition-colors ${
                 personalityId === p.id
                   ? "border-[var(--accent)]/50 bg-[var(--accent-dim)]"
-                  : "border-transparent hover:bg-white/[0.04]"
+                  : "border-transparent hover:bg-[var(--hover)]"
               }`}
               data-testid={`persona-${p.id}`}
             >
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-[family-name:var(--font-mono)] text-xs font-semibold text-[var(--bg)]"
-                style={{ background: `hsl(${p.hue} 40% 62%)` }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] tabular text-sm font-semibold text-[var(--bg)]"
+                style={{ background: `hsl(${p.hue} 42% 32%)` }}
                 aria-hidden
               >
                 {p.name.slice(0, 1)}
               </span>
               <span className="min-w-0">
-                <span className="flex items-baseline gap-2 text-[0.8125rem] font-medium">
+                <span className="flex items-baseline gap-2 text-[0.9375rem] font-medium">
                   {p.name}
-                  <span className="font-[family-name:var(--font-mono)] text-[0.625rem] text-[var(--muted)]">
+                  <span className="tabular text-[0.875rem] text-[var(--muted)]">
                     {p.elo} · {p.style}
                   </span>
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">
+                <span className="mt-0.5 block truncate text-sm text-[var(--muted)]">
                   {p.blurb}
                 </span>
               </span>
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[0.6875rem] leading-relaxed text-[var(--muted)]">
+        <p className="mt-2 text-[0.9375rem] leading-relaxed text-[var(--muted)]">
           Picking a personality starts a fresh game against them.
         </p>
       </div>

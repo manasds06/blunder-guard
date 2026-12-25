@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
+import { ChartFrame } from "@/components/ChartFrame";
+import { boardTheme } from "@/lib/ui/board";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 import { PromotionPicker } from "@/components/PromotionPicker";
 import { useTapToMove } from "@/components/useTapToMove";
@@ -201,17 +203,7 @@ export function PuzzleScreen() {
       allowDragging: canMove,
       squareStyles: tapStyles,
       onSquareClick,
-      darkSquareStyle: { backgroundColor: "#3d3d47" },
-      lightSquareStyle: { backgroundColor: "#8a8a96" },
-      darkSquareNotationStyle: { color: "#8a8a96", fontSize: "11px" },
-      lightSquareNotationStyle: { color: "#3d3d47", fontSize: "11px" },
-      boardStyle: {
-        borderRadius: "8px",
-        overflow: "hidden",
-        border: "1px solid var(--border-strong)",
-        width: "100%",
-        maxWidth: "520px",
-      },
+      ...boardTheme,
       onPieceDrop: onDrop,
     }),
     [fen, orientation, canMove, onDrop, tapStyles, onSquareClick],
@@ -226,7 +218,7 @@ export function PuzzleScreen() {
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
       <div className="flex flex-col items-center gap-4">
-        <div className="grid w-full max-w-[520px] grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
+        <div className="grid board-width grid-cols-4 gap-px overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--border)]">
           {[
             {
               label: "rating",
@@ -248,14 +240,16 @@ export function PuzzleScreen() {
             </div>
           ))}
         </div>
-        <p className="w-full max-w-[520px] text-right font-[family-name:var(--font-mono)] text-[0.6875rem] text-[var(--muted)]">
+        <p className="board-width text-right tabular text-[0.9375rem] text-[var(--muted)]">
           {puzzle ? `${orientation} to move` : ""}
         </p>
-        <div className="w-full max-w-[520px] aspect-square">
-          <Chessboard options={boardOptions} />
+        <div className="board-width">
+          <ChartFrame>
+            <Chessboard options={boardOptions} />
+          </ChartFrame>
         </div>
         <p
-          className={`font-[family-name:var(--font-mono)] text-xs ${
+          className={`tabular text-sm ${
             phase === "solved"
               ? "text-[var(--ok)]"
               : phase === "failed"
@@ -302,7 +296,7 @@ export function PuzzleScreen() {
       <aside className="flex flex-col gap-4">
         <div className="card p-4 text-sm">
           <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-            <span className="text-[0.8125rem]">Practice (unrated)</span>
+            <span className="text-[0.9375rem]">Practice (unrated)</span>
             <input
               type="checkbox"
               className="h-3.5 w-3.5 accent-[var(--accent)]"
@@ -316,7 +310,7 @@ export function PuzzleScreen() {
               <button
                 key={t}
                 type="button"
-                className={`rounded-md border px-2 py-1 font-[family-name:var(--font-mono)] text-[0.625rem] transition-colors ${
+                className={`rounded-[3px] border px-2 py-1 tabular text-[0.875rem] transition-colors ${
                   themeFilter.includes(t)
                     ? "border-[var(--accent)]/50 bg-[var(--accent-dim)] text-[var(--accent)]"
                     : "border-[var(--border)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
@@ -329,7 +323,7 @@ export function PuzzleScreen() {
           </div>
           <button
             type="button"
-            className="btn btn-ghost mt-3 w-full text-xs"
+            className="btn btn-ghost mt-3 w-full text-sm"
             onClick={next}
             disabled={pool.length === 0}
           >
@@ -339,11 +333,11 @@ export function PuzzleScreen() {
         {puzzle && (
           <div className="card p-4">
             <p className="label">current puzzle</p>
-            <p className="mt-2 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)]/80">
+            <p className="mt-2 tabular text-sm text-[var(--fg)]/80">
               {puzzle.rating} elo
             </p>
             {/* The theme gives the answer away, so it waits for the attempt */}
-            <p className="mt-1 text-xs text-[var(--muted)]">
+            <p className="mt-1 text-sm text-[var(--muted)]">
               {phase === "playing" ? "theme shown after you answer" : puzzle.themes.join(", ")}
             </p>
           </div>

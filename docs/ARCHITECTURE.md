@@ -127,3 +127,14 @@ FEN → human-encoding.ts (17 planes) → human-bot-worker.js (ONNX) → 4096 lo
 ## Blunder risk
 
 `useRisk` runs on the player's turn: one 100,000-node search, 33 features (`lib/coach/risk.ts`), then boosted trees loaded from `public/models/blunder-trees.json`. The features mirror `ml/bgml/blunder.py`; `risk.test.ts` compares both on 80 real positions. See [BLUNDER_RISK.md](./BLUNDER_RISK.md).
+
+## Design: a nautical chart
+
+The app warns where players go wrong, so it looks like the charts that warn sailors. Tokens are in `app/globals.css`.
+
+- **Depth** is blunder risk (`lib/coach/depth.ts`): shallow is above the alert level. It is a picture, never a number, because the model ranks well but its percentages run low.
+- **Magenta means hazard** and nothing else. Buttons and links are ink or blue.
+- **`ChartFrame`** wraps every board, and turns magenta in shallow water on the Play page.
+- **`DepthTrace`** draws a game as a passage over the seabed, on Play and Analyze. A cross is a mistake, a wreck is a blunder.
+- **`DangerMap`** (`lib/chess/control.ts`) counts attackers and defenders. It never uses the engine or suggests a move.
+- **Type:** Alegreya for headings, in italics where the subject is water, and Alegreya Sans for everything else.

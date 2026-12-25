@@ -33,17 +33,17 @@ export function PlayerBar({
 }: Props) {
   return (
     <div
-      className={`flex w-full max-w-[560px] items-center gap-3 rounded-lg border px-3 py-2 transition-colors ${
+      className={`flex w-full items-center gap-3 rounded-[3px] border px-3 py-2 transition-colors ${
         active
-          ? "border-[var(--accent)]/40 bg-[var(--panel)]"
-          : "border-[var(--border)] bg-transparent"
+          ? "border-[var(--fg)] bg-[var(--panel)]"
+          : "border-[var(--border)] bg-[var(--panel-2)]"
       }`}
     >
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md font-[family-name:var(--font-mono)] text-sm font-semibold"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] tabular text-sm font-semibold"
         style={
           hue != null
-            ? { background: `hsl(${hue} 40% 62%)`, color: "var(--bg)" }
+            ? { background: `hsl(${hue} 42% 32%)`, color: "var(--bg)" }
             : {
                 background: "var(--panel-2)",
                 color: "var(--fg)",
@@ -56,12 +56,12 @@ export function PlayerBar({
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium leading-tight">{name}</p>
-        <p className="truncate font-[family-name:var(--font-mono)] text-[0.625rem] uppercase tracking-[0.1em] text-[var(--muted)]">
+        <p className="truncate tabular text-[0.875rem] text-[var(--muted)]">
           {subtitle}
         </p>
       </div>
       {note && (
-        <div className="max-w-[9rem] text-right text-xs leading-tight text-[var(--accent)] sm:max-w-[17rem]">
+        <div className="max-w-[8.5rem] shrink-0 text-right text-sm leading-tight sm:max-w-none">
           {note}
         </div>
       )}
@@ -75,7 +75,7 @@ export function PlayerBar({
         )}
         {statusText && (
           <span
-            className={`font-[family-name:var(--font-mono)] text-[0.6875rem] ${
+            className={`tabular text-[0.9375rem] ${
               active ? "text-[var(--accent)]" : "text-[var(--muted)]"
             }`}
             data-testid={statusTestId}

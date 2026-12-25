@@ -31,14 +31,14 @@ export function MoveList({ history, viewIndex, onScrub }: Props) {
         <div className="mb-2 flex justify-end">
           <button
             type="button"
-            className="font-[family-name:var(--font-mono)] text-[0.6875rem] text-[var(--accent)] hover:underline"
+            className="tabular text-[0.9375rem] text-[var(--accent)] hover:underline"
             onClick={() => onScrub(null)}
           >
-            live →
+            Back to the live position
           </button>
         </div>
       )}
-      <div className="flex-1 overflow-y-auto font-[family-name:var(--font-mono)] text-[0.8125rem]">
+      <div className="flex-1 overflow-y-auto tabular text-[0.9375rem]">
         {pairs.length === 0 && (
           <p className="text-sm text-[var(--muted)]">No moves yet.</p>
         )}
@@ -53,7 +53,7 @@ export function MoveList({ history, viewIndex, onScrub }: Props) {
                 className={`rounded px-1.5 py-0.5 transition-colors ${
                   viewIndex === p.wi
                     ? "bg-[var(--accent)] text-[var(--bg)]"
-                    : "hover:bg-white/5"
+                    : "hover:bg-[var(--hover)]"
                 }`}
                 onClick={() => onScrub(p.wi)}
               >
@@ -65,7 +65,7 @@ export function MoveList({ history, viewIndex, onScrub }: Props) {
                   className={`rounded px-1.5 py-0.5 transition-colors ${
                     viewIndex === p.bi
                       ? "bg-[var(--accent)] text-[var(--bg)]"
-                      : "hover:bg-white/5"
+                      : "hover:bg-[var(--hover)]"
                   }`}
                   onClick={() => onScrub(p.bi!)}
                 >

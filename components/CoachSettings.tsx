@@ -56,7 +56,7 @@ export function CoachSettings({
   return (
     <div className="text-sm">
       <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-        <span className="text-[0.8125rem]">Blunder Check mode</span>
+        <span className="text-[0.9375rem]">Blunder Check mode</span>
         <input
           type="checkbox"
           className="h-3.5 w-3.5 accent-[var(--accent)]"
@@ -66,7 +66,7 @@ export function CoachSettings({
         />
       </label>
       <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-        <span className="text-[0.8125rem]">Tricky position alerts</span>
+        <span className="text-[0.9375rem]">Tricky position alerts</span>
         <input
           type="checkbox"
           className="h-3.5 w-3.5 accent-[var(--accent)]"
@@ -93,7 +93,7 @@ export function CoachSettings({
           ))}
         </select>
       </label>
-      <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
+      <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
         Fully local: install{" "}
         <a
           className="text-[var(--fg)]/80 underline decoration-[var(--border-strong)] underline-offset-2 hover:text-[var(--accent)]"
@@ -104,7 +104,7 @@ export function CoachSettings({
           Ollama
         </a>
         , run{" "}
-        <code className="font-[family-name:var(--font-mono)] text-[var(--fg)]/70">
+        <code className="tabular text-[var(--fg)]/70">
           ollama pull llama3.2
         </code>
         . No keys needed — templates cover any LLM downtime.

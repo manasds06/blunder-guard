@@ -31,6 +31,7 @@ The alert appears above the level that marked the riskiest 10% of September posi
 Measured on 4,000 October positions. The app's quicker search costs some accuracy, but a flagged position is still nearly three times as risky as an average one. Part of the drop may be a side effect of the labels, which come from the same Lichess evaluations.
 
 - Risky positions come in runs, so after an alert the next two turns stay quiet. In 32 games between the human-like model and the app's bots, that meant about 2 alerts per game instead of 4.
+- The Play page also draws every turn as water depth. On the November games, 1.8% of "deep" positions were blunders, 12.7% of the middle ones and 30.9% of the "shallow" ones.
 - The app does not know your rating, so it uses the bot's level.
 - It stays silent for the first five half-moves and when one side is more than 10 pawns ahead, because the model never trained on those.
 - Most blunders come without an alert: on November games it would have caught 33%. No alert does not mean safe.

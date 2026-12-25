@@ -1,29 +1,25 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Alegreya, Alegreya_Sans } from "next/font/google";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
-const display = Space_Grotesk({
+// Charts letter water in italics and land upright; headings here do the same
+const display = Alegreya({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
 });
 
-const sans = Inter({
+const sans = Alegreya_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
-});
-
-const mono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "Blunder Guard — Chess Trainer",
+  title: "Blunder Guard: chess trainer",
   description:
-    "Train against Elo bots, catch blunders live, and learn with a coach that explains — never calculates.",
+    "A chess trainer that warns you where players at your level go wrong, before you move.",
 };
 
 export default function RootLayout({
@@ -34,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${display.variable} ${sans.variable} ${mono.variable} h-full`}
+      className={`${display.variable} ${sans.variable} h-full`}
     >
       <body className="min-h-full flex flex-col font-[family-name:var(--font-sans)] antialiased">
         <Nav />
