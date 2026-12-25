@@ -56,39 +56,39 @@ export function CoachSettings({
   const options = ALL_PROVIDERS;
 
   return (
-    <div className="text-sm">
-      <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-        <span className="text-[0.9375rem]">Blunder Check mode</span>
+    <div className="text-base">
+      <label className="mb-4 flex cursor-pointer items-center justify-between gap-2">
+        <span>Stop me before a blunder</span>
         <input
           type="checkbox"
-          className="h-3.5 w-3.5 accent-[var(--accent)]"
+          className="h-5 w-5 accent-[var(--accent)]"
           checked={settings.blunderCheckMode}
           onChange={(e) => void update({ blunderCheckMode: e.target.checked })}
           data-testid="blunder-check-toggle"
         />
       </label>
-      <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-        <span className="text-[0.9375rem]">Tricky position alerts</span>
+      <label className="mb-4 flex cursor-pointer items-center justify-between gap-2">
+        <span>Warn me in risky positions (the sun)</span>
         <input
           type="checkbox"
-          className="h-3.5 w-3.5 accent-[var(--accent)]"
+          className="h-5 w-5 accent-[var(--accent)]"
           checked={settings.riskAlerts ?? true}
           onChange={(e) => void update({ riskAlerts: e.target.checked })}
           data-testid="risk-alerts-toggle"
         />
       </label>
-      <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
+      <label className="mb-4 flex cursor-pointer items-center justify-between gap-2">
         <span>Flat 2D board</span>
         <input
           type="checkbox"
-          className="h-3.5 w-3.5 accent-[var(--accent)]"
+          className="h-5 w-5 accent-[var(--accent)]"
           checked={flat}
           onChange={(e) => flatBoard.set(e.target.checked)}
           data-testid="flat-toggle"
         />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="label">coach llm</span>
+        <span className="label">Who writes the coach’s words</span>
         <select
           className="field"
           value={settings.llmProvider}
@@ -100,7 +100,7 @@ export function CoachSettings({
           {options.map((id) => (
             <option key={id} value={id}>
               {LABELS[id]}
-              {available.includes(id) ? "" : " — offline"}
+              {available.includes(id) ? "" : " (offline)"}
             </option>
           ))}
         </select>

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { MoveList } from "@/components/MoveList";
 import { Board } from "@/components/Board";
 import { Chess } from "chess.js";
-import { Chessboard } from "react-chessboard";
 import { ShadowStrip } from "@/components/ShadowStrip";
 import { duskOf } from "@/lib/coach/light";
 import { useReadings, type Turn } from "@/hooks/useRisk";
@@ -78,9 +78,18 @@ export function AnalyzeScreen() {
       setColor(g.playerColor);
       await runAnalysis(g.pgn, g.playerColor);
     } else {
-      setError("No saved in-app game found. Play one on /play first.");
+      setError("There is no saved game yet. Play one first.");
     }
   }
+
+  // The coach's "Analyze this game" button leads here
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("game") !== "last") return;
+    const timer = setTimeout(() => void loadLastGame());
+    return () => clearTimeout(timer);
+    // once, on arrival
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fen = useMemo(() => {
     if (!result || result.moves.length === 0) return "start";
@@ -90,68 +99,60 @@ export function AnalyzeScreen() {
 
   const reading = readings.find((r) => r.ply === turnAt)?.logit ?? null;
 
+  const step = (by: number) => setCursor((c) => Math.max(0, Math.min((result?.moves.length ?? 1) - 1, c + by)));
+
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-      <div className="flex flex-col gap-4">
-        <div>
-          <h1 className="mt-1 text-4xl font-semibold tracking-[-0.035em]">
-            Analyze
-          </h1>
+    <div className="board-page">
+      <div className="flex flex-col items-center gap-3">
+        <div className="board-width pt-[5%]">
+          <Board
+            id="analyze-board"
+            fen={fen === "start" ? START_FEN : fen}
+            orientation={(result?.userColor ?? color) === "w" ? "white" : "black"}
+            dusk={reading === null ? 0 : duskOf(reading)}
+            lightsPage
+          />
         </div>
-        <div className="flex flex-col items-center gap-3">
-          <div className="board-width pt-[3%]">
-            <Board
-              id="analyze-board"
-              fen={fen === "start" ? START_FEN : fen}
-              orientation={(result?.userColor ?? color) === "w" ? "white" : "black"}
-              dusk={reading === null ? 0 : duskOf(reading)}
-              lightsPage
-            />
+        {result && (
+          <div className="board-width flex items-center justify-center gap-3">
+            <button type="button" className="btn btn-ghost px-4" onClick={() => step(-1)}>Back</button>
+            <span className="tabular min-w-32 text-center text-[var(--muted)]">
+              Move <span className="text-[var(--fg)]">{cursor + 1}</span> of {result.moves.length}
+            </span>
+            <button type="button" className="btn btn-ghost px-4" onClick={() => step(1)}>Next</button>
           </div>
-          {result && (
-            <div className="flex items-center gap-3 tabular text-sm">
-              <button
-                type="button"
-                className="btn btn-ghost px-2.5 py-1"
-                onClick={() => setCursor((c) => Math.max(0, c - 1))}
-              >
-                ←
-              </button>
-              <span className="text-[var(--muted)]">
-                move{" "}
-                <span className="text-[var(--fg)]">
-                  {cursor + 1}/{result.moves.length}
-                </span>{" "}
-                · accuracy{" "}
-                <span className="text-[var(--fg)]">{result.accuracy}%</span>
-              </span>
-              <button
-                type="button"
-                className="btn btn-ghost px-2.5 py-1"
-                onClick={() =>
-                  setCursor((c) =>
-                    Math.min((result?.moves.length ?? 1) - 1, c + 1),
-                  )
-                }
-              >
-                →
-              </button>
-            </div>
-          )}
-          {result && <EvalGraph result={result} cursor={cursor} onJump={setCursor} />}
-        </div>
+        )}
+        {result && <EvalGraph result={result} cursor={cursor} onJump={setCursor} />}
       </div>
 
-      <aside className={`flex min-w-0 flex-col gap-4 ${result ? "" : "max-lg:order-first"}`}>
+      <aside className={`flex min-w-0 flex-col gap-6 lg:pt-6 ${result ? "" : "max-[60rem]:order-first"}`}>
+        <div>
+          <h1 className="text-3xl font-semibold leading-none tracking-[-0.035em]">
+            {result ? `${result.accuracy}% accuracy` : "Analyze a game"}
+          </h1>
+          {!result && (
+            <p className="mt-2 leading-snug text-[var(--muted)]">Find your three worst moments and where the game got risky.</p>
+          )}
+          {keyLesson && <p className="mt-3 leading-relaxed" data-testid="key-lesson">{keyLesson}</p>}
+          {result?.warning && (
+            <p className="mt-3 font-semibold text-[var(--danger)]" data-testid="pgn-warning">{result.warning}</p>
+          )}
+        </div>
+
+        {/* Folds away once there is a result to read */}
+        <details open={!result} className="group">
+          <summary className={result ? "btn btn-ghost" : "hidden"}>Analyze another game</summary>
+          <div className="flex flex-col gap-4 group-open:mt-3">
         <textarea
-          className="field min-h-24 w-full bg-[var(--panel)] p-3 tabular text-sm leading-relaxed"
-          placeholder="Paste a PGN here…"
+          aria-label="Game in PGN format"
+          className="field min-h-28 w-full p-3 text-[0.9375rem] leading-relaxed"
+          placeholder="Paste a game here (PGN)…"
           value={pgn}
           onChange={(e) => setPgn(e.target.value)}
           data-testid="pgn-input"
         />
-        <div className="flex items-center gap-2 text-sm">
-          <span className="label">I played</span>
+        <div className="flex items-center gap-2">
+          <span>I played</span>
           <div role="radiogroup" aria-label="side you played" className="flex gap-1" data-testid="analyze-color">
             {(["w", "b"] as const).map((c) => (
               <button
@@ -197,11 +198,8 @@ export function AnalyzeScreen() {
             Load sample
           </button>
         </div>
-        {result?.warning && (
-          <p className="text-sm text-[var(--accent)]" data-testid="pgn-warning">
-            {result.warning}
-          </p>
-        )}
+          </div>
+        </details>
         {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
         {running && (
           <div className="h-1 overflow-hidden rounded-full bg-[var(--border)]">
@@ -216,46 +214,33 @@ export function AnalyzeScreen() {
           </div>
         )}
 
-        {keyLesson && (
-          <div
-            className="card p-4"
-          >
-            <p className="label text-[var(--accent)]">one key lesson</p>
-            <p className="mt-2 text-sm leading-relaxed">{keyLesson}</p>
-          </div>
-        )}
-
-        {result && (
+        {result && result.moves.length > 0 && (
           <>
-            <section className="card overflow-hidden" data-testid="analyze-light">
-              <div className="px-4 pb-2 pt-3">
-                <h2 className="text-xl font-semibold leading-tight">Where the sun got low</h2>
-                <p className="text-sm text-[var(--muted)]">
-                  One post for each of your turns. The longer its shadow, the more often players at your level blunder there.
-                </p>
-                <label className="mt-2 flex items-center gap-2 text-sm">
-                  Your rating
-                  <select className="field py-1" value={elo} onChange={(e) => setElo(Number(e.target.value))}>
-                    {[600, 800, 1000, 1200, 1400, 1600, 1800].map((r) => <option key={r}>{r}</option>)}
-                  </select>
-                </label>
-              </div>
-              <div className="px-4 pb-4 pt-2">
-                <ShadowStrip readings={readings} verdicts={verdicts} selected={turnAt} onSelect={setCursor} />
+            <section className="flex flex-col">
+              <h2 className="mb-1.5 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">Moves</h2>
+              <div className="flex max-h-72 flex-col">
+                <MoveList
+                  history={result.moves.map((m) => m.san)}
+                  viewIndex={cursor}
+                  onScrub={setCursor}
+                  verdicts={verdicts}
+                  risk={new Map(readings.map((r) => [r.ply, r.logit]))}
+                  firstMove={firstMove(result.moves[0]!.fenBefore)}
+                />
               </div>
             </section>
-            <div className="card p-4">
-              <p className="label mb-3">top mistakes</p>
+            <section>
+              <h2 className="mb-3 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">Worst moments</h2>
               {result.topMistakes.length === 0 && (
                 <p className="text-sm text-[var(--muted)]">None flagged.</p>
               )}
               {result.topMistakes.map((m, idx) => (
                 <div
                   key={`${m.san}-${idx}`}
-                  className="mb-3 border-b border-[var(--border)] pb-3 text-sm last:mb-0 last:border-0 last:pb-0"
+                  className="mb-3"
                 >
-                  <p className="tabular text-sm">
-                    <span className="text-[var(--fg)]">{m.san}</span>{" "}
+                  <p>
+                    <span className="font-semibold">{m.san}</span>{" "}
                     <span className="text-[var(--danger)]">
                       {m.classification.toLowerCase()}
                     </span>{" "}
@@ -263,9 +248,9 @@ export function AnalyzeScreen() {
                       {(m.swingCp / 100).toFixed(1)}p
                     </span>
                   </p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">
+                  <p className="text-[var(--muted)]">
                     Best: {uciToSan(m.fenBefore, m.bestMove) ?? "—"}
-                    {m.theme !== "none" ? ` · ${m.theme.replaceAll("_", " ")}` : ""}
+                    {m.theme !== "none" ? `, ${m.theme.replaceAll("_", " ")}` : ""}
                   </p>
                   <button
                     type="button"
@@ -287,31 +272,24 @@ export function AnalyzeScreen() {
                   )}
                 </div>
               ))}
-            </div>
-            <div className="card max-h-80 overflow-y-auto p-3 tabular text-sm leading-relaxed">
-              {result.moves.map((m) => (
-                <button
-                  key={m.ply}
-                  type="button"
-                  className={`mr-1 inline-block rounded px-1 transition-colors ${
-                    cursor === m.ply
-                      ? "bg-[var(--accent)] text-[var(--bg)]"
-                      : "hover:bg-[var(--hover)]"
-                  }`}
-                  onClick={() => setCursor(m.ply)}
-                >
-                  {moveNumber(m.fenBefore, m.ply)}
-                  {m.san}
-                  {m.classification === "BLUNDER"
-                    ? "??"
-                    : m.classification === "MISTAKE"
-                      ? "?"
-                      : m.classification === "INACCURACY"
-                        ? "?!"
-                        : ""}
-                </button>
-              ))}
-            </div>
+            </section>
+            <section data-testid="analyze-light">
+              <div>
+                <h2 className="mb-2 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">Where the sun got low</h2>
+                <p className="leading-snug text-[var(--muted)]">
+                  One post for each of your turns. The longer its shadow, the more often players at your level blunder there.
+                </p>
+                <label className="mt-2 flex items-center gap-2">
+                  Your rating
+                  <select className="field py-1" value={elo} onChange={(e) => setElo(Number(e.target.value))}>
+                    {[600, 800, 1000, 1200, 1400, 1600, 1800].map((r) => <option key={r}>{r}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="pt-3">
+                <ShadowStrip readings={readings} verdicts={verdicts} selected={turnAt} onSelect={setCursor} />
+              </div>
+            </section>
           </>
         )}
       </aside>
@@ -319,11 +297,10 @@ export function AnalyzeScreen() {
   );
 }
 
-/** "12." before White's moves, and "12..." if the game starts with Black to move. */
-function moveNumber(fenBefore: string, ply: number): string {
-  const [, turn, , , , num] = fenBefore.split(" ");
-  if (turn === "w") return `${num}.`;
-  return ply === 0 ? `${num}...` : "";
+/** A game can start from a set position, with either side to move. */
+function firstMove(fen: string) {
+  const [, turn, , , , number] = fen.split(" ");
+  return { number: Number(number) || 1, blackStarts: turn === "b" };
 }
 
 function EvalGraph({

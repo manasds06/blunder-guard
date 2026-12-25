@@ -1,11 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { drag, moves, openPlay, seedGame, tap } from "./helpers";
+import { drag, moves, newOpponent, openPlay, seedGame, setting, tap } from "./helpers";
 
-async function strongBot(page: Page) {
-  // 2000 Elo thinks for 800 ms, long enough to interrupt
-  await page.getByTestId("tab-opponent").click();
-  await page.getByTestId("bot-elo").selectOption("2000");
-}
+// 2000 Elo thinks for 800 ms, long enough to interrupt
+const strongBot = (page: Page) => newOpponent(page, { elo: "2000" });
 
 test("resigning while the bot thinks ends the game for good", async ({ page }) => {
   await openPlay(page);
@@ -23,7 +20,7 @@ test("switching to Black while the bot thinks still gets a first move", async ({
   await strongBot(page);
   await drag(page, "e2", "e4");
   await expect(page.getByTestId("game-status")).toHaveText("thinking");
-  await page.getByTestId("player-color").getByText("Black").click();
+  await newOpponent(page, { color: "Black" });
   await expect(moves(page)).toHaveText(/^1\.\S+$/, { timeout: 10_000 });
   await expect(page.getByTestId("turn-indicator")).toHaveText("your turn");
 });
@@ -38,29 +35,27 @@ test("a move still being checked is not played into a new game", async ({ page }
 
 test("a refresh keeps the opponent", async ({ page }) => {
   await openPlay(page);
-  await page.getByTestId("tab-opponent").click();
-  await page.getByTestId("bot-style").getByText("Human-like").click();
+  await newOpponent(page, { bot: "bot-human" });
   await drag(page, "e2", "e4");
   await expect(moves(page)).toHaveText(/1\.e4\S+/, { timeout: 15_000 });
   await openPlay(page);
-  await expect(page.getByText("Human-like bot")).toBeVisible();
-  await page.getByTestId("tab-opponent").click();
-  await page.getByTestId("persona-rex").click();
+  await expect(page.getByTestId("open-opponent")).toContainText("Human-like bot");
+  await newOpponent(page, { bot: "persona-rex" });
   await page.waitForTimeout(300);
   await openPlay(page);
-  await expect(page.getByText("800 elo · aggressive")).toBeVisible();
+  await expect(page.getByText("800 elo, aggressive")).toBeVisible();
 });
 
 test("the coach forgets moves that were taken back", async ({ page }) => {
   await seedGame(page, ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6"]);
-  const feed = page.getByTestId("coach-feed");
-  await expect(feed).toContainText("Bc4", { timeout: 20_000 });
+  const judged = moves(page).locator("[data-verdict]");
+  await expect(judged.last()).toHaveText("Bc4", { timeout: 20_000 });
   await page.getByTestId("takeback").click();
   await page.getByTestId("takeback").click();
   await expect(moves(page)).toHaveText("1.e4e5");
-  await expect(feed).not.toContainText("Nf3");
+  await expect(judged).toHaveText(["e4"]);
   await tap(page, "d2", "d4");
-  await expect(feed).toContainText("d4", { timeout: 20_000 });
+  await expect(judged).toHaveText(["e4", "d4"], { timeout: 20_000 });
 });
 
 test("promotion asks for a piece", async ({ page }) => {
@@ -120,8 +115,7 @@ test("a tricky position is announced, and the alert can be turned off", async ({
   await expect(page.getByTestId("game-board")).toHaveAttribute("data-low", "true");
   const barHeight = () => page.getByTestId("risk-alert").evaluate((e) => e.parentElement!.parentElement!.offsetHeight);
   const withAlert = await barHeight();
-  await page.getByTestId("tab-settings").click();
-  await page.getByTestId("blunder-check-toggle").uncheck();
+  await setting(page, "blunder-check-toggle", false);
   // The next turn stays quiet, even though this model calls everything risky
   await tap(page, "d2", "d3");
   await expect(moves(page)).toContainText(/4\.d3\S+/, { timeout: 15_000 });
@@ -131,7 +125,7 @@ test("a tricky position is announced, and the alert can be turned off", async ({
   // Taking the move back returns to the risky position
   await page.getByTestId("takeback").click();
   await expect(alert).toContainText("Tricky position");
-  await page.getByTestId("risk-alerts-toggle").uncheck();
+  await setting(page, "risk-alerts-toggle", false);
   await expect(alert).toBeEmpty();
   await openPlay(page);
   await expect(page.getByTestId("turn-indicator")).toHaveText("your turn");
@@ -186,8 +180,7 @@ test("a tall piece can be picked up by its head", async ({ page }) => {
 
 test("the flat board setting is remembered, and moves work there too", async ({ page }) => {
   await openPlay(page);
-  await page.getByTestId("tab-settings").click();
-  await page.getByTestId("flat-toggle").check();
+  await setting(page, "flat-toggle", true);
   await expect(page.locator("[data-flat]")).toBeVisible();
   await openPlay(page);
   await expect(page.locator("[data-flat]")).toBeVisible();
@@ -204,4 +197,42 @@ test("without 3D graphics the flat board takes over", async ({ page }) => {
   });
   await openPlay(page);
   await expect(page.locator("[data-flat]")).toBeVisible();
+});
+
+test("the coach pops up after each move, stays closed when closed, and returns with the next move", async ({ page }) => {
+  await openPlay(page);
+  const coach = page.getByTestId("coach-dialog");
+  await expect(coach).toBeHidden();
+  await tap(page, "e2", "e4");
+  await expect(coach.getByTestId("coach-verdict")).toBeVisible({ timeout: 15_000 });
+  await expect(coach).toContainText("e4");
+  // It must not lie over the board
+  const [box, board] = [(await coach.boundingBox())!, (await page.getByTestId("game-board").boundingBox())!];
+  expect(box.x).toBeGreaterThanOrEqual(board.x + board.width);
+  await coach.getByRole("button", { name: "Close" }).click();
+  await expect(coach).toBeHidden();
+  await expect(page.getByTestId("turn-indicator")).toHaveText("your turn", { timeout: 15_000 });
+  await expect(coach).toBeHidden();
+  await tap(page, "a2", "a3");
+  await expect(coach).toContainText("a3", { timeout: 15_000 });
+});
+
+test("clicking a move goes back to it with the coach's words, and one button returns", async ({ page }) => {
+  await seedGame(page, ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6"]);
+  await expect(moves(page).locator("[data-verdict]")).toHaveCount(3, { timeout: 20_000 });
+  await moves(page).getByText("Nf3").click();
+  await expect(page.getByTestId("coach-dialog")).toContainText("Nf3");
+  await expect(page.locator('[data-board="play"] [data-square="f1"] [data-piece="wB"]')).toHaveCount(1);
+  await page.getByTestId("back-to-game").click();
+  await expect(page.locator('[data-board="play"] [data-square="c4"] [data-piece="wB"]')).toHaveCount(1);
+  await expect(page.getByTestId("turn-indicator")).toHaveText("your turn");
+});
+
+test("looking at opponents does not touch the game until a new one starts", async ({ page }) => {
+  await seedGame(page, ["e4", "e5"]);
+  await page.getByTestId("open-opponent").click();
+  await page.getByTestId("persona-rex").click();
+  await page.keyboard.press("Escape");
+  await expect(moves(page)).toHaveText("1.e4e5");
+  await expect(page.getByTestId("open-opponent")).toContainText("Stockfish");
 });

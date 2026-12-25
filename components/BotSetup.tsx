@@ -1,115 +1,98 @@
 "use client";
 
+import { useState } from "react";
 import { BOT_ELOS } from "@/lib/engine/botLevels";
-import {
-  PERSONALITIES,
-  type Personality,
-} from "@/lib/engine/personalities";
+import { PERSONALITIES } from "@/lib/engine/personalities";
 import type { BotStyle, PlayerColor } from "@/hooks/useChessGame";
 
-type Props = {
-  botElo: number;
-  playerColor: PlayerColor;
+export type Opponent = {
+  color: PlayerColor;
+  elo: number;
+  style: BotStyle;
   personalityId: string | null;
-  botStyle: BotStyle;
-  onBotElo: (elo: number) => void;
-  onColor: (c: PlayerColor) => void;
-  onBotStyle: (s: BotStyle) => void;
-  onSelectPersonality: (p: Personality) => void;
 };
 
-const STYLES: { id: BotStyle; label: string; blurb: string }[] = [
-  {
-    id: "stockfish",
-    label: "Stockfish",
-    blurb: "Errs as much per move as Lichess players at this rating, but its mistakes can feel random.",
-  },
-  {
-    id: "human",
-    label: "Human-like",
-    blurb:
-      "A model trained on 3.2M moves from real Lichess games. The rating changes its style more than its strength.",
-  },
+const ENGINES: { style: BotStyle; name: string; blurb: string }[] = [
+  { style: "stockfish", name: "Stockfish", blurb: "Errs as often as Lichess players at its rating, but its mistakes can feel random." },
+  { style: "human", name: "Human-like bot", blurb: "Learned from 3.2 million real moves. The rating changes its style more than its strength." },
 ];
 
-/** Opponent setup — style, strength, side, and personality in one panel. */
-export function BotSetup({
-  botElo,
-  playerColor,
-  personalityId,
-  botStyle,
-  onBotElo,
-  onColor,
-  onBotStyle,
-  onSelectPersonality,
-}: Props) {
-  const style = STYLES.find((s) => s.id === botStyle) ?? STYLES[0]!;
+/** Choose who to play. Nothing changes until the new game starts. */
+export function BotSetup({ current, gameInProgress, onStart }: {
+  current: Opponent;
+  gameInProgress: boolean;
+  onStart: (o: Opponent) => void;
+}) {
+  const [draft, setDraft] = useState(current);
+  const choices = [
+    ...ENGINES.map((e) => ({
+      key: e.style, testId: `bot-${e.style}`, name: e.name, note: "", blurb: e.blurb,
+      picked: draft.personalityId === null && draft.style === e.style,
+      pick: { ...draft, style: e.style, personalityId: null },
+    })),
+    ...PERSONALITIES.map((p) => ({
+      key: p.id, testId: `persona-${p.id}`, name: p.name, note: `${p.elo}, ${p.style}`, blurb: p.blurb,
+      picked: draft.personalityId === p.id,
+      // A personality brings its own rating and way of playing
+      pick: { ...draft, style: "stockfish" as const, personalityId: p.id, elo: p.elo },
+    })),
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <span className="label">opponent</span>
-        <div
-          className="grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border)]"
-          role="radiogroup"
-          aria-label="opponent style"
-          data-testid="bot-style"
-        >
-          {STYLES.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              role="radio"
-              aria-checked={botStyle === s.id}
-              className={`px-2 py-[0.4rem] text-[0.9375rem] transition-colors ${
-                botStyle === s.id
-                  ? "bg-[var(--fg)] font-medium text-[var(--bg)]"
-                  : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
-              }`}
-              onClick={() => onBotStyle(s.id)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-[0.875rem] text-[var(--muted)]">{style.blurb}</p>
+      <div role="radiogroup" aria-label="Opponent" className="-mx-2 flex flex-col">
+        {choices.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            role="radio"
+            aria-checked={c.picked}
+            data-testid={c.testId}
+            className={`flex gap-3 rounded-lg px-2 py-1.5 text-left ${c.picked ? "bg-[var(--hover)]" : "hover:bg-[var(--hover)]"}`}
+            onClick={() => setDraft(c.pick)}
+          >
+            <span
+              className={`mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[var(--fg)] ${c.picked ? "bg-[var(--fg)]" : ""}`}
+              aria-hidden
+            />
+            <span>
+              <span className="font-semibold">{c.name}</span>
+              {c.note && <span className="ml-2 text-[0.9375rem] text-[var(--muted)]">{c.note}</span>}
+              <span className="block text-[0.9375rem] leading-snug text-[var(--muted)]">{c.blurb}</span>
+            </span>
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* Stays in view while the list scrolls */}
+      <div className="sticky -bottom-6 -mx-6 -mb-6 flex flex-col gap-4 border-t border-[var(--border)] bg-[#fbfbfa] px-6 py-4">
+      <div className="grid grid-cols-2 gap-4">
         <label className="flex flex-col gap-1.5">
-          <span className="label">strength</span>
+          <span className="font-semibold">Strength</span>
           <select
-            className="field"
-            value={botElo}
-            onChange={(e) => onBotElo(Number(e.target.value))}
+            className="field py-2"
+            value={draft.elo}
+            disabled={draft.personalityId !== null}
+            onChange={(e) => setDraft({ ...draft, elo: Number(e.target.value) })}
             data-testid="bot-elo"
           >
-            {BOT_ELOS.map((elo) => (
-              <option key={elo} value={elo}>
-                {elo} Elo
-              </option>
+            {/* Some personalities sit between the usual steps */}
+            {[...new Set([...BOT_ELOS, draft.elo])].sort((a, b) => a - b).map((elo) => (
+              <option key={elo} value={elo}>{elo}</option>
             ))}
           </select>
         </label>
-
         <div className="flex flex-col gap-1.5">
-          <span className="label">you play</span>
-          <div
-            className="grid grid-cols-2 overflow-hidden rounded-md border border-[var(--border)]"
-            role="radiogroup"
-            data-testid="player-color"
-          >
+          <span className="font-semibold">You play</span>
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="You play" data-testid="player-color">
             {(["w", "b"] as const).map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
-                aria-checked={playerColor === c}
-                className={`px-2 py-[0.4rem] text-[0.9375rem] transition-colors ${
-                  playerColor === c
-                    ? "bg-[var(--fg)] font-medium text-[var(--bg)]"
-                    : "text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--fg)]"
-                }`}
-                onClick={() => onColor(c)}
+                aria-checked={draft.color === c}
+                className={`btn py-2 ${draft.color === c ? "btn-primary" : "btn-quiet"}`}
+                onClick={() => setDraft({ ...draft, color: c })}
               >
                 {c === "w" ? "White" : "Black"}
               </button>
@@ -119,44 +102,13 @@ export function BotSetup({
       </div>
 
       <div>
-        <p className="label mb-2">personality</p>
-        <div className="grid gap-1.5">
-          {PERSONALITIES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onSelectPersonality(p)}
-              className={`flex items-center gap-3 rounded-md border p-2 text-left transition-colors ${
-                personalityId === p.id
-                  ? "border-[var(--accent)]/50 bg-[var(--accent-dim)]"
-                  : "border-transparent hover:bg-[var(--hover)]"
-              }`}
-              data-testid={`persona-${p.id}`}
-            >
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md tabular text-sm font-semibold text-white"
-                style={{ background: `hsl(${p.hue} 60% 45%)` }}
-                aria-hidden
-              >
-                {p.name.slice(0, 1)}
-              </span>
-              <span className="min-w-0">
-                <span className="flex items-baseline gap-2 text-[0.9375rem] font-medium">
-                  {p.name}
-                  <span className="tabular text-[0.875rem] text-[var(--muted)]">
-                    {p.elo} · {p.style}
-                  </span>
-                </span>
-                <span className="mt-0.5 block truncate text-sm text-[var(--muted)]">
-                  {p.blurb}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-[0.9375rem] leading-relaxed text-[var(--muted)]">
-          Picking a personality starts a fresh game against them.
-        </p>
+        <button type="button" className="btn btn-primary w-full py-2.5" onClick={() => onStart(draft)} data-testid="start-game">
+          Start new game
+        </button>
+        {gameInProgress && (
+          <p className="mt-2 text-center text-[0.9375rem] text-[var(--muted)]">This ends the game you’re playing.</p>
+        )}
+      </div>
       </div>
     </div>
   );

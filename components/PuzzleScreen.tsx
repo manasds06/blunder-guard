@@ -18,6 +18,12 @@ type Phase = "loading" | "playing" | "failed" | "solved" | "empty" | "error";
 /** Pause before the opponent's reply, so both moves can be seen. */
 const REPLY_MS = 350;
 
+/** "mateIn2" becomes "Mate in 2" */
+function themeName(theme: string): string {
+  const words = theme.replace(/([A-Z0-9])/g, " $1").toLowerCase();
+  return words[0]!.toUpperCase() + words.slice(1);
+}
+
 export function PuzzleScreen() {
   const [pool, setPool] = useState<PuzzleRecord[]>([]);
   const [puzzle, setPuzzle] = useState<PuzzleRecord | null>(null);
@@ -192,131 +198,102 @@ export function PuzzleScreen() {
     );
   }
 
+  const answered = phase === "solved" || phase === "failed";
+  const title = {
+    loading: "Puzzles", empty: "No puzzle found", error: "Puzzles", solved: "Solved", failed: "Not this time",
+    playing: orientation === "white" ? "White to move" : "Black to move",
+  }[phase];
+
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_280px]">
-      <div className="flex flex-col items-center gap-4">
-        <div className="grid board-width grid-cols-4 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)]">
-          {[
-            {
-              label: "rating",
-              value: String(rating),
-              testId: "puzzle-rating",
-            },
-            { label: "streak", value: String(sessionStreak) },
-            { label: "daily", value: `${dailyCount}/${dailyGoal}` },
-            { label: "day streak", value: String(streak) },
-          ].map((s) => (
-            <div key={s.label} className="bg-[var(--panel)] px-3 py-2">
-              <p className="label">{s.label}</p>
-              <p
-                className="mt-0.5 text-lg font-medium leading-tight"
-                data-testid={s.testId}
-              >
-                {s.value}
-              </p>
-            </div>
-          ))}
-        </div>
-        <p className="board-width text-right tabular text-[0.9375rem] text-[var(--muted)]">
-          {puzzle ? `${orientation} to move` : ""}
-        </p>
-        <div className="board-width pt-[3%]">
-          <Board id="puzzle-board" fen={fen} orientation={orientation} movable={canMove} onMove={attempt} />
-        </div>
-        <p
-          className={`tabular text-sm ${
-            phase === "solved"
-              ? "text-[var(--ok)]"
-              : phase === "failed"
-                ? "text-[var(--danger)]"
-                : "text-[var(--muted)]"
-          }`}
-          data-testid="puzzle-status"
-        >
-          {phase === "loading" && "loading puzzle…"}
-          {phase === "playing" && (solIndex > 0 ? "correct — keep going" : "find the best move")}
-          {phase === "solved" && `solved — ${solutionSan}`}
-          {phase === "failed" && `${wrongSan} is incorrect — solution: ${solutionSan}`}
-          {phase === "empty" && "no puzzles have those themes"}
-          {phase === "error" && "couldn't load puzzles — reload the page to try again"}
-        </p>
-        {(phase === "solved" || phase === "failed") && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={next}
-              data-testid="next-puzzle"
-            >
-              Next puzzle
-            </button>
-            {phase === "failed" && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => void explainFail()}
-              >
+    <div className="board-page">
+      <div className="board-width mx-auto pt-[5%]">
+        <Board id="puzzle-board" fen={fen} orientation={orientation} movable={canMove} onMove={attempt} />
+      </div>
+
+      <aside className="flex min-w-0 flex-col gap-7 lg:pt-6">
+        <section className="min-h-[9rem]">
+          <h1
+            className={`text-3xl font-semibold leading-none tracking-[-0.035em] ${
+              phase === "solved" ? "text-[var(--ok)]" : phase === "failed" ? "text-[var(--danger)]" : ""
+            }`}
+          >
+            {title}
+          </h1>
+          <p className="mt-2 leading-snug first-letter:uppercase" role="status" data-testid="puzzle-status">
+            {phase === "loading" && "loading puzzle…"}
+            {phase === "playing" && (solIndex > 0 ? "correct — keep going" : "find the best move")}
+            {phase === "solved" && `solved — ${solutionSan}`}
+            {phase === "failed" && `${wrongSan} is incorrect — solution: ${solutionSan}`}
+            {phase === "empty" && "no puzzles have those themes"}
+            {phase === "error" && "couldn't load puzzles — reload the page to try again"}
+          </p>
+          {explanation && <p className="card mt-4 p-4 leading-relaxed">{explanation}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {answered ? (
+              <button type="button" className="btn btn-primary" onClick={next} data-testid="next-puzzle">
+                Next puzzle
+              </button>
+            ) : (
+              <button type="button" className="btn btn-ghost" onClick={next} disabled={pool.length === 0}>
+                Skip this puzzle
+              </button>
+            )}
+            {phase === "failed" && !explanation && (
+              <button type="button" className="btn btn-ghost" onClick={() => void explainFail()}>
                 Explain
               </button>
             )}
           </div>
-        )}
-        {explanation && (
-          <p className="card max-w-lg p-4 text-sm leading-relaxed text-[var(--fg)]/90">
-            {explanation}
-          </p>
-        )}
-      </div>
+          {/* The theme gives the answer away, so it waits for the attempt */}
+          {answered && puzzle && (
+            <p className="mt-3 text-[0.9375rem] text-[var(--muted)]">
+              Rated {puzzle.rating}. {puzzle.themes.map(themeName).join(", ")}
+            </p>
+          )}
+        </section>
 
-      <aside className="flex flex-col gap-4">
-        <div className="card p-4 text-sm">
-          <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
-            <span className="text-[0.9375rem]">Practice (unrated)</span>
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5 accent-[var(--accent)]"
-              checked={practiceMode}
-              onChange={(e) => setPracticeMode(e.target.checked)}
-            />
-          </label>
-          <p className="label mb-2">themes</p>
-          <div className="flex flex-wrap gap-1.5">
+        <section>
+          <h2 className="mb-2 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">Your progress</h2>
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1">
+            {[
+              { label: "Puzzle rating", value: String(rating), testId: "puzzle-rating" },
+              { label: "Solved in a row", value: String(sessionStreak) },
+              { label: "Today", value: `${dailyCount} of ${dailyGoal}` },
+              { label: "Days in a row", value: String(streak) },
+            ].map((row) => (
+              <div key={row.label} className="contents">
+                <dt className="text-[var(--muted)]">{row.label}</dt>
+                <dd className="tabular text-right font-semibold" data-testid={row.testId}>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section>
+          <h2 className="mb-3 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">Next puzzles</h2>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Themes">
             {themesInPool.map((t) => (
               <button
                 key={t}
                 type="button"
-                className={`rounded-md border px-2 py-1 tabular text-[0.875rem] transition-colors ${
-                  themeFilter.includes(t)
-                    ? "border-[var(--accent)]/50 bg-[var(--accent-dim)] text-[var(--accent)]"
-                    : "border-[var(--border)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--fg)]"
-                }`}
+                aria-pressed={themeFilter.includes(t)}
+                className="btn btn-ghost px-2.5 py-1 font-medium"
                 onClick={() => toggleTheme(t)}
               >
-                {t}
+                {themeName(t)}
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="btn btn-ghost mt-3 w-full text-sm"
-            onClick={next}
-            disabled={pool.length === 0}
-          >
-            {phase === "playing" ? "Skip to a new puzzle" : "New puzzle"}
-          </button>
-        </div>
-        {puzzle && (
-          <div className="card p-4">
-            <p className="label">current puzzle</p>
-            <p className="mt-2 tabular text-sm text-[var(--fg)]/80">
-              {puzzle.rating} elo
-            </p>
-            {/* The theme gives the answer away, so it waits for the attempt */}
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {phase === "playing" ? "theme shown after you answer" : puzzle.themes.join(", ")}
-            </p>
-          </div>
-        )}
+          <label className="mt-4 flex cursor-pointer items-center justify-between gap-2">
+            Practice without changing my rating
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-[var(--accent)]"
+              checked={practiceMode}
+              onChange={(e) => setPracticeMode(e.target.checked)}
+            />
+          </label>
+        </section>
       </aside>
 
       <PromotionPicker

@@ -10,12 +10,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
-import { analyzeUserMove } from "@/lib/coach/detector";
+import { analyzeUserMove, type MistakeReport } from "@/lib/coach/detector";
 import { explainMistake } from "@/lib/coach/explainer";
 import { getPlayEngine } from "@/lib/engine/stockfish";
 import { loadSettings } from "@/lib/storage/local";
-import type { CoachFeedItem } from "@/components/CoachPanel";
 import type { PlayerColor } from "@/hooks/useChessGame";
+
+export type CoachFeedItem = {
+  ply: number;
+  report: MistakeReport;
+  explanation?: string;
+  explaining?: boolean;
+};
 
 const lineKey = (history: string[], ply: number) => history.slice(0, ply + 1).join(" ");
 
@@ -73,10 +79,10 @@ export function useCoach(opts: {
     [userLines, verdicts],
   );
 
-  const latestItem =
-    userLines.some((u) => u.line === selected) && selected !== null
-      ? verdicts[selected]
-      : items.at(-1);
+  /** The move being talked about: the one the player clicked, else their last one */
+  const picked = userLines.find((u) => u.line === selected);
+  const shown = picked ?? userLines.at(-1);
+  const current = shown && { ...shown, san: history[shown.ply]!, item: verdicts[shown.line] };
 
   const count = (c: string) => items.filter((i) => i.report.classification === c).length;
   const summary = {
@@ -103,8 +109,10 @@ export function useCoach(opts: {
     summary,
     settled,
     biggestLesson,
-    latestPly: latestItem?.ply ?? null,
-    latestItem,
-    select: (ply: number) => setSelected(lineKey(history, ply)),
+    current,
+    /** True while the player looks back at a move they clicked */
+    looksBack: picked !== undefined,
+    /** A half-move to talk about, or null to follow the game */
+    select: (ply: number | null) => setSelected(ply === null ? null : lineKey(history, ply)),
   };
 }

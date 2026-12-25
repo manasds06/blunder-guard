@@ -13,7 +13,6 @@ import {
   getPersonality,
   PersonalityWrapper,
   randomOneLiner,
-  type Personality,
 } from "@/lib/engine/personalities";
 import type { EngineProvider } from "@/lib/engine/provider";
 import type { PromotionPiece } from "@/lib/chess/moves";
@@ -326,13 +325,6 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     [abandonThinking, playerColor, botElo, personalityId],
   );
 
-  const selectPersonality = useCallback(
-    (p: Personality) => {
-      newGame(playerColor, p.elo, p.id);
-    },
-    [newGame, playerColor],
-  );
-
   const resign = useCallback(() => {
     abandonThinking();
     syncFromChess(true);
@@ -449,7 +441,6 @@ export function useChessGame(opts: UseChessGameOptions = {}) {
     botStyle,
     setBotStyle,
     personalityId,
-    selectPersonality,
     botLine,
     clearHint: () => {
       setHintArrow(null);

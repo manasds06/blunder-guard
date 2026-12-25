@@ -18,7 +18,7 @@ export function Nav() {
 
   return (
     <header className="relative z-40">
-      <div className={`mx-auto flex ${pathname === "/" || pathname?.startsWith("/play") ? "max-w-[86rem]" : "max-w-6xl"} flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0`}>
+      <div className={`mx-auto flex max-w-[86rem] flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0`}>
         <Link
           href="/"
           className="flex items-center gap-2 text-xl font-semibold tracking-[-0.02em]"
