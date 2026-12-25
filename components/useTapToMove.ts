@@ -24,7 +24,7 @@ export function useTapToMove(opts: {
     if (!from) return out;
     out[from] = { boxShadow: "inset 0 0 0 3px rgba(223,169,63,0.9)" };
     for (const t of targets) {
-      out[t] = { background: "radial-gradient(circle, rgba(223,169,63,0.75) 20%, transparent 22%)" };
+      out[t] = { backgroundImage: "radial-gradient(circle, rgba(223,169,63,0.75) 20%, transparent 22%)" };
     }
     return out;
   }, [from, targets]);
