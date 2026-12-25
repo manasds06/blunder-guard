@@ -160,3 +160,20 @@ A: Its move choice is a formula: every legal move has a known probability. Multi
 
 **Q: What did the metric miss?**
 A: The first tuned bots matched people on average loss but drifted in won games, because win probability barely changes above 99%. Only playing full games showed it. One metric is never the whole picture.
+
+## Blunder risk: when the simple model wins
+
+**Q: Why did the network's advantage shrink from 0.026 to 0.009?**
+A: The baseline got better, not the network worse. The pilot compared it with five kinds of simple facts. Adding 18 chess features (hanging pieces, checks, king danger) to boosted trees closed most of the gap. A gain is only as meaningful as the baseline it beats.
+
+**Q: The network was better in every seed. Why not ship it?**
+A: The bar of 0.01 was fixed before the results. Moving it afterwards would make the rule worthless. The network also costs a second model download and a harder explanation, for a gain nobody would notice.
+
+**Q: What are out-of-fold predictions for?**
+A: The network corrects the trees. On games the trees trained on, they look better than they really are, so the network would learn to trust them too much. Each game's tree prediction therefore comes from trees that never saw that game.
+
+**Q: It passed the final test. Why does the app not show a percentage?**
+A: In both later months more blunders happened than predicted (8.3% against 6.7% in November). The order was right but the numbers were not. The app only uses the order: this position is riskier than most.
+
+**Q: What changed between the test and the app?**
+A: The training labels used Lichess's deep search and the app has a quick one. On the same October positions that took AUROC from 0.811 to 0.785. A model should be measured with the inputs it will really get.

@@ -123,3 +123,7 @@ FEN → human-encoding.ts (17 planes) → human-bot-worker.js (ONNX) → 4096 lo
 ## Elo harness
 
 `ml/match.py` plays bots against each other from 400 level openings, each played twice with colours swapped, and fits one rating per bot with 95% intervals (`ml/bgml/elo.py`). `ml/bgml/players.py` runs the app's bots on the app's own Stockfish.js file under Node, with the app's time limits.
+
+## Blunder risk
+
+`useRisk` runs on the player's turn: one 100,000-node search, 33 features (`lib/coach/risk.ts`), then boosted trees loaded from `public/models/blunder-trees.json`. The features mirror `ml/bgml/blunder.py`; `risk.test.ts` compares both on 80 real positions. See [BLUNDER_RISK.md](./BLUNDER_RISK.md).

@@ -12,6 +12,7 @@ import { CoachSettings } from "@/components/CoachSettings";
 import { BlunderCheckModal } from "@/components/BlunderCheckModal";
 import { useChessGame, type GameStatus } from "@/hooks/useChessGame";
 import { useCoach } from "@/hooks/useCoach";
+import { useRisk } from "@/hooks/useRisk";
 import { quickBlunderCheck } from "@/lib/coach/detector";
 import { getPlayEngine } from "@/lib/engine/stockfish";
 import { getPersonality } from "@/lib/engine/personalities";
@@ -63,6 +64,7 @@ export function PlayScreen() {
 
   const [tab, setTab] = useState<Tab>("coach");
   const [blunderCheckOn, setBlunderCheckOn] = useState(true);
+  const [riskAlertsOn, setRiskAlertsOn] = useState(true);
   const [pendingMove, setPendingMove] = useState<{
     from: string;
     to: string;
@@ -84,6 +86,13 @@ export function PlayScreen() {
       })
       .catch(() => undefined);
   }, []);
+
+  const risky = useRisk({
+    fen: game.liveFen,
+    ply: game.history.length,
+    elo: game.botElo,
+    enabled: riskAlertsOn && game.engineReady && game.isPlayersTurn && !gameOver,
+  });
 
   const latest = coach.latestItem;
   const showBanner = latest != null && latest.report !== dismissed;
@@ -243,6 +252,18 @@ export function PlayScreen() {
           subtitle={botSubtitle}
           hue={persona?.hue ?? 45}
           initial={botName.slice(0, 1)}
+          note={
+            // Lives inside the bar so that it never moves the board
+            <span role="status" data-testid="risk-alert">
+              {risky && (
+                <>
+                  Tricky position
+                  <span className="hidden sm:inline">: players at this level often slip here</span>.
+                  Take your time.
+                </>
+              )}
+            </span>
+          }
           active={game.status === "thinking"}
           thinking={game.status === "thinking"}
           statusText={botStatusText(
@@ -364,7 +385,10 @@ export function PlayScreen() {
             <div className={tab === "settings" ? "" : "hidden"}>
               <CoachSettings
                 available={availableLlms}
-                onChange={(s) => setBlunderCheckOn(s.blunderCheckMode)}
+                onChange={(s) => {
+                  setBlunderCheckOn(s.blunderCheckMode);
+                  setRiskAlertsOn(s.riskAlerts ?? true);
+                }}
               />
             </div>
           </div>

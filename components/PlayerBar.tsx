@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 type Props = {
   name: string;
   subtitle: string;
@@ -10,6 +12,8 @@ type Props = {
   active: boolean;
   /** Shows an animated thinking indicator */
   thinking?: boolean;
+  /** Short message between the name and the status */
+  note?: ReactNode;
   /** Right-aligned status text */
   statusText?: string;
   statusTestId?: string;
@@ -23,6 +27,7 @@ export function PlayerBar({
   initial,
   active,
   thinking,
+  note,
   statusText,
   statusTestId,
 }: Props) {
@@ -55,6 +60,11 @@ export function PlayerBar({
           {subtitle}
         </p>
       </div>
+      {note && (
+        <div className="max-w-[9rem] text-right text-xs leading-tight text-[var(--accent)] sm:max-w-[17rem]">
+          {note}
+        </div>
+      )}
       <div className="flex items-center gap-2">
         {thinking && (
           <span className="flex items-center gap-1" aria-label="thinking">

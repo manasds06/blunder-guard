@@ -59,6 +59,7 @@ above describes the original bots, before this change.
 Stockfish does the judging and the language model only does the wording, because LLMs are bad at calculating chess.
 
 - **Blunder check, before the move.** When you drop a piece, Stockfish checks the move at depth 8 (about 150 ms). If it loses 3 pawns or more, the move is held and you get the three questions: is my piece safe, are their pieces hanging, is my king safe. It never tells you the better move at this point; you can take another look or play it anyway.
+- **A heads-up in tricky positions.** A model trained on 300,000 analysed positions knows where players at your level tend to blunder. About one position in eight counts as tricky, and real players blundered in 22% of those against 8% overall; after an alert it stays quiet for two turns. It ranks risk well enough to warn (AUROC 0.82 on a later, unseen month; about 0.79 with the app's faster search) but misses most blunders. [How it was built and tested](./docs/BLUNDER_RISK.md).
 - **A verdict after every move.** Stockfish evaluates the position before and after at depth 12. A drop of 0.5 pawns is an inaccuracy, 1 is a mistake, 2 is a blunder. For those three, a detector names the reason, such as a hung piece, a missed capture or a back-rank mate, and "Show best move" draws the engine's move on the board.
 - **The explanation can't invent moves.** The engine's move and line go to the model in normal notation. If the reply names any move that isn't the one you played, isn't in Stockfish's line and isn't legal in the position, it's thrown away and a written template is used instead. Without a model configured, templates are all you get, and they always work.
 
@@ -112,9 +113,10 @@ If Ollama is down, Explain falls back to built-in templates.
 | `python make_chart.py ...` | Draw the README chart |
 | `python match.py --pairs app@400:sf@1320 --games 30` | Elo harness: play bots against each other, rate them with 95% intervals |
 | `python calibrate_bots.py` | Tune the 400–1200 bots to err as much as real players |
+| `python train_blunder.py trees` / `net` / `compare` | Train and compare the [blunder-risk models](./docs/BLUNDER_RISK.md) |
 | `python mine_puzzles.py` | Mine tactics puzzles from local games, checked by Stockfish |
 | `python pilot_blunder_residual.py` | Pilot: can we predict a blunder before it happens? |
-| `pytest` | 44 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
+| `pytest` | 50 tests: encoding round-trips, pipeline, baseline maths, model, Elo harness |
 
 ## Docs
 
