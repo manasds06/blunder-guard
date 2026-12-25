@@ -25,6 +25,8 @@ export type AppSettings = {
   blunderCheckMode: boolean;
   /** Warn before a move in tricky positions; settings saved before this existed lack it, which means on */
   riskAlerts?: boolean;
+  /** Heat colors on the Play board; missing means on */
+  heat?: boolean;
   /** claude | gemini | ollama — or omit cloud keys / use ollama for local */
   llmProvider: "claude" | "gemini" | "ollama";
   llmModel?: string;

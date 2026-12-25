@@ -75,6 +75,16 @@ export function CoachSettings({
           data-testid="risk-alerts-toggle"
         />
       </label>
+      <label className="mb-3 flex cursor-pointer items-center justify-between gap-2">
+        <span>Heat on the board</span>
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5 accent-[var(--accent)]"
+          checked={settings.heat ?? true}
+          onChange={(e) => void update({ heat: e.target.checked })}
+          data-testid="heat-toggle"
+        />
+      </label>
       <label className="flex flex-col gap-1.5">
         <span className="label">coach llm</span>
         <select

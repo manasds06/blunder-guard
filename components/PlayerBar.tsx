@@ -33,17 +33,17 @@ export function PlayerBar({
 }: Props) {
   return (
     <div
-      className={`flex w-full items-center gap-3 rounded-[3px] border px-3 py-2 transition-colors ${
+      className={`flex w-full items-center gap-3 rounded-md border px-3 py-2 transition-colors ${
         active
-          ? "border-[var(--fg)] bg-[var(--panel)]"
+          ? "border-[var(--accent)] bg-[var(--panel)]"
           : "border-[var(--border)] bg-[var(--panel-2)]"
       }`}
     >
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] tabular text-sm font-semibold"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md tabular text-sm font-semibold"
         style={
           hue != null
-            ? { background: `hsl(${hue} 42% 32%)`, color: "var(--bg)" }
+            ? { background: `hsl(${hue} 60% 45%)`, color: "var(--bg)" }
             : {
                 background: "var(--panel-2)",
                 color: "var(--fg)",

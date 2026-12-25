@@ -26,7 +26,7 @@ export function DashboardScreen() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mt-1 font-[family-name:var(--font-display)] text-4xl font-medium italic">
+      <h1 className="mt-1 text-4xl font-bold tracking-[-0.035em]">
         Dashboard
       </h1>
       <p className="mt-2 text-sm text-[var(--muted)]">
@@ -39,7 +39,7 @@ export function DashboardScreen() {
         </p>
       )}
 
-      <div className="mt-8 grid gap-px overflow-hidden rounded-[3px] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
+      <div className="mt-8 grid gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3">
         <Stat
           label="estimated strength"
           value={data.estimatedStrength ? `${data.estimatedStrength}` : "—"}
@@ -49,7 +49,7 @@ export function DashboardScreen() {
       </div>
 
       <section className="mt-10">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl font-medium">Blunders per game</h2>
+        <h2 className="mb-3 text-xl font-bold">Blunders per game</h2>
         <Sparkline
           points={data.blundersPerGame.map((b) => b.blunders)}
           color="var(--danger)"
@@ -58,7 +58,7 @@ export function DashboardScreen() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl font-medium">Puzzle rating</h2>
+        <h2 className="mb-3 text-xl font-bold">Puzzle rating</h2>
         <Sparkline
           points={data.puzzleRatingHistory.map((p) => p.rating)}
           color="var(--accent)"
@@ -67,7 +67,7 @@ export function DashboardScreen() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-3 font-[family-name:var(--font-display)] text-2xl font-medium">Win rate by bot elo</h2>
+        <h2 className="mb-3 text-xl font-bold">Win rate by bot elo</h2>
         {data.winRateByElo.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No games recorded yet.</p>
         ) : (
@@ -103,7 +103,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-[var(--panel)] p-5">
       <p className="label">{label}</p>
-      <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-medium">
+      <p className="mt-2 text-3xl font-medium">
         {value}
       </p>
     </div>
@@ -137,7 +137,7 @@ function Sparkline({
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className="w-full max-w-xl rounded-[3px] border border-[var(--border)] bg-[var(--panel)]"
+      className="w-full max-w-xl rounded-md border border-[var(--border)] bg-[var(--panel)]"
     >
       <polyline fill="none" stroke={color} strokeWidth={1.5} points={pts} />
     </svg>

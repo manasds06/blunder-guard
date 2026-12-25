@@ -87,12 +87,23 @@ test("openings explain the move that was played; illegal drops are ignored", asy
   await expect(page.getByTestId("opening-status")).toContainText("Qa5");
 });
 
-test("on the home page the same position gets deeper as the rating rises", async ({ page }) => {
+test("on the home page the same position cools as the rating rises", async ({ page }) => {
   await page.goto("/");
-  const water = page.getByTestId("home-water");
-  await expect(water).toContainText("Shallow");
-  await page.locator("#home-elo").focus();
-  await page.keyboard.press("End");
-  await expect(water).toContainText("Deep");
-  await expect(page.getByText("rated 1800")).toBeVisible();
+  const heat = page.getByTestId("home-heat");
+  await expect(heat).toContainText("Hot");
+  await page.getByRole("radio", { name: "1800" }).click();
+  await expect(heat).toContainText("Cool");
+});
+
+test("the home page game can be paused", async ({ page }) => {
+  await page.goto("/");
+  const pause = page.getByRole("button", { name: "Pause" });
+  await pause.click();
+  await page.waitForTimeout(600); // let the last move finish sliding
+  const pieces = () => page.locator("#opera-board [data-square], [id^=opera] [data-square]").evaluateAll((els) =>
+    els.map((e) => e.querySelector("[data-piece]")?.getAttribute("data-piece") ?? "-").join(""));
+  const before = await pieces();
+  expect(before.length).toBeGreaterThan(64);
+  await page.waitForTimeout(1800);
+  expect(await pieces()).toBe(before);
 });
