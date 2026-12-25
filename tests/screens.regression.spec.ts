@@ -60,7 +60,7 @@ test("ticking a theme does not throw away the current puzzle", async ({ page }) 
     before = await board();
     expect(before).toBe(last);
   }).toPass({ intervals: [400], timeout: 10_000 });
-  await page.getByRole("button", { name: "mateIn2" }).click();
+  await page.getByRole("button", { name: "Mate in 2" }).click();
   await page.waitForTimeout(500);
   expect(await board()).toBe(before);
 });
@@ -71,7 +71,7 @@ test("analysis looks at the chosen side and admits when a PGN is broken", async 
   await page.getByTestId("analyze-color").getByText("Black").click();
   await page.getByTestId("analyze-btn").click();
   await expect(page.getByTestId("pgn-warning")).toContainText("4. Zz9", { timeout: 40_000 });
-  await expect(page.getByText(/^f6/).first()).toBeVisible();
+  await expect(page.getByTestId("move-list").getByText("f6", { exact: true })).toBeVisible();
 });
 
 test("openings explain the move that was played; illegal drops are ignored", async ({ page }) => {

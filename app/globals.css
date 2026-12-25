@@ -86,20 +86,91 @@ p.label::first-letter,
   border-radius: 10px;
 }
 
-/* As large as the window allows, so the board and what surrounds it stay in view */
+/* Every page with a board: the board on the left, what you need beside it, both kept in view */
+.board-page,
 .board-width {
-  width: min(100%, clamp(18rem, calc((100svh - 13.5rem) * 1.26), 54rem));
+  --board: clamp(18rem, calc((100svh - 13.5rem) * 1.26), 54rem);
 }
-
-.play-grid {
+.board-width {
+  width: min(100%, var(--board));
+}
+.board-page {
   display: grid;
-  gap: 1rem 3.5rem;
-  grid-template: "board" "say" "side" / minmax(0, 1fr);
+  width: 100%;
+  max-width: 86rem;
+  margin-inline: auto;
+  padding: 0.5rem 1rem 1.5rem;
+  gap: 1.5rem 3.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.play-side {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 @media (min-width: 60rem) {
-  .play-grid {
-    grid-template: "board say" auto "board side" 1fr / minmax(0, 1fr) 19rem;
+  .board-page {
+    grid-template-columns: minmax(0, var(--board)) minmax(0, 22rem);
+    justify-content: center;
   }
+  /* The moves scroll inside the column; the page stays put */
+  .play-side {
+    height: max(33rem, calc(100svh - 4.5rem));
+  }
+  .coach-slot {
+    order: 1;
+  }
+}
+
+/* Things that pop up */
+.popup {
+  border: 0;
+  border-radius: 14px;
+  background: #fbfbfa;
+  color: var(--fg);
+  box-shadow: 0.75rem 1rem 2.5rem rgba(20, 24, 40, 0.28);
+  animation: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+dialog.popup::backdrop {
+  background: rgba(20, 24, 29, 0.45);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(0.5rem);
+  }
+}
+/* The bubble's tail points at the board */
+.coach-bubble::before {
+  content: "";
+  position: absolute;
+  top: -0.5rem;
+  left: 2rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  background: inherit;
+  transform: rotate(45deg);
+}
+@media (min-width: 60rem) {
+  .coach-bubble {
+    transform-origin: left 75%;
+  }
+  .coach-bubble::before {
+    top: auto;
+    bottom: 2.5rem;
+    left: -0.5rem;
+  }
+}
+
+.move[data-mark]::after {
+  content: attr(data-mark);
+  margin-left: 0.125rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+.move[aria-current]::after {
+  color: inherit;
 }
 
 /* Shadows of the little posts that stand for turns */
@@ -194,6 +265,12 @@ main {
 .btn-ghost:hover,
 .btn-accent:hover {
   background: #fff;
+}
+.btn-quiet {
+  background: var(--hover);
+}
+.btn-quiet:hover {
+  background: rgba(20, 24, 32, 0.13);
 }
 .btn[aria-pressed="true"] {
   background: var(--fg);

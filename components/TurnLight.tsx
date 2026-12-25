@@ -26,9 +26,9 @@ export function TurnLight({ readings, playersTurn, live }: Props) {
       : COPY[lightOf(logit)];
 
   return (
-    <section data-testid="turn-light" className="min-h-[7.5rem]">
-      <h2 className="text-[2.125rem] font-semibold leading-none tracking-[-0.035em]">{copy.title}</h2>
-      <p className="mt-2.5 max-w-[38ch] leading-relaxed text-[var(--muted)]">
+    <section data-testid="turn-light" className="min-h-[5.5rem]">
+      <h2 className="text-3xl font-semibold leading-none tracking-[-0.035em]">{copy.title}</h2>
+      <p className="mt-2 max-w-[40ch] leading-snug text-[var(--muted)]">
         {logit !== null && (!playersTurn || !live) ? "On your last turn: " : ""}
         {copy.body}
       </p>

@@ -134,7 +134,8 @@ The app shows trouble before it happens, as time of day. The board is a real 3D 
 
 - **The board** (`lib/board3d`) is drawn with plain WebGL2, with no 3D library and no model files. The pieces are built in code (`geometry.ts`). Soft shadows come from averaging 144 pictures, each with the sun in a slightly different place, after which drawing stops until something changes (`scene.ts`). The page is the ground the board stands on, so its shadow falls across the page.
 - **The squares** are 64 real buttons laid over the picture by the same camera (`camera.ts`, `Board.tsx`), so mouse, touch, keyboard, screen readers and tests all use ordinary page elements.
-- **The sun** follows the blunder-risk model (`lib/coach/light.ts`). It drops sharply exactly at the alert level. It is never a number, because the model ranks well but its percentages run low. `TurnLight` says the same thing in words. The coach's move list and `ShadowStrip` show each turn as a shadow: the longer, the riskier.
+- **The sun** follows the blunder-risk model (`lib/coach/light.ts`). It drops sharply exactly at the alert level. It is never a number, because the model ranks well but its percentages run low. `TurnLight` says the same thing in words. `MoveList` and `ShadowStrip` show each turn as a shadow: the longer, the riskier.
 - **Puzzles** stay in morning light, because a setting sun would hint at the answer.
+- **Layout:** pages with a board share `.board-page`: the board on the left, what you need on the right (below it on a phone). On Play, the moves are always in view, clicking the opponent's name opens `BotSetup`, the sliders icon opens the settings, and `CoachDialog` pops up after each move. It sits beside the board, never on it, and doesn't block the next move.
 - **Fallback:** without WebGL2, or with "Flat 2D board" in the settings, `FlatBoard` draws a normal board.
 - **Type:** Instrument Sans throughout.

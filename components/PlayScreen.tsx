@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "@/components/Board";
 import { ActionBar } from "@/components/ActionBar";
-import { BotSetup } from "@/components/BotSetup";
+import { BotSetup, type Opponent } from "@/components/BotSetup";
 import { PlayerBar } from "@/components/PlayerBar";
 import { MoveList } from "@/components/MoveList";
-import { CoachBanner } from "@/components/CoachBanner";
+import { CoachSummary, CoachVerdict } from "@/components/CoachDialog";
+import { Dialog } from "@/components/Dialog";
 import { TurnLight } from "@/components/TurnLight";
-import { CoachPanel } from "@/components/CoachPanel";
 import { CoachSettings } from "@/components/CoachSettings";
 import { BlunderCheckModal } from "@/components/BlunderCheckModal";
 import { duskOf } from "@/lib/coach/light";
@@ -18,15 +18,13 @@ import { useRisk } from "@/hooks/useRisk";
 import { quickBlunderCheck } from "@/lib/coach/detector";
 import { getPlayEngine } from "@/lib/engine/stockfish";
 import { getPersonality } from "@/lib/engine/personalities";
-import type { MistakeReport } from "@/lib/coach/detector";
 import { PromotionPicker } from "@/components/PromotionPicker";
 import { isLegalMove, isPromotion, type PromotionPiece } from "@/lib/chess/moves";
 import { recordGameStat } from "@/lib/stats/aggregate";
 import { gameResult, resultText } from "@/lib/stats/result";
 import type { LlmProviderId } from "@/lib/llm/provider";
 
-const TABS = ["coach", "moves", "opponent", "settings"] as const;
-type Tab = (typeof TABS)[number];
+const RESULT_TITLE = { win: "You won", loss: "You lost", draw: "It’s a draw", resigned: "You resigned" };
 
 function botStatusText(
   engineReady: boolean,
@@ -64,7 +62,7 @@ export function PlayScreen() {
     gameOver,
   });
 
-  const [tab, setTab] = useState<Tab>("coach");
+  const [dialog, setDialog] = useState<"opponent" | "settings" | null>(null);
   const [blunderCheckOn, setBlunderCheckOn] = useState(true);
   const [riskAlertsOn, setRiskAlertsOn] = useState(true);
   const [pendingMove, setPendingMove] = useState<{
@@ -75,9 +73,8 @@ export function PlayScreen() {
   const [promoting, setPromoting] = useState<{ from: string; to: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const [availableLlms, setAvailableLlms] = useState<LlmProviderId[]>([]);
-  /** The verdict whose banner was closed; a newer verdict shows again */
-  const [dismissed, setDismissed] = useState<MistakeReport | null>(null);
-  const bestMoveShown = game.coachReviewActive;
+  /** What the coach was saying when closed; the next move brings it back */
+  const [dismissed, setDismissed] = useState<string>();
   const checkGen = useRef(0);
 
   useEffect(() => {
@@ -102,14 +99,12 @@ export function PlayScreen() {
   });
 
   const reading = readings.at(-1)?.logit ?? null;
-  const latest = coach.latestItem;
-  const showBanner = latest != null && latest.report !== dismissed;
-
-  // A new verdict closes the "best move" view of an older one
-  const { clearCoachReview } = game;
-  useEffect(() => {
-    clearCoachReview();
-  }, [coach.latestPly, clearCoachReview]);
+  const { current } = coach;
+  // Commenting on a finished game waits for no click; looking back at a move goes first
+  const coachTopic =
+    gameOver && !coach.looksBack ? `${game.gameId} over` : current && `${game.gameId} ${current.line}`;
+  const coachOpen = coachTopic !== undefined && coachTopic !== dismissed;
+  const looksBack = game.viewIndex !== null || game.coachReviewActive;
 
   // Save the result, updating the blunder count as the last verdicts arrive.
   // Keyed by game, so this can run many times without counting it twice.
@@ -189,6 +184,19 @@ export function PlayScreen() {
     );
   }
 
+  function backToGame() {
+    coach.select(null);
+    game.scrubTo(null);
+  }
+
+  function start(o: Opponent) {
+    setDialog(null);
+    leaving(() => {
+      game.setBotStyle(o.style);
+      game.newGame(o.color, o.elo, o.personalityId);
+    });
+  }
+
   function leaving(action: () => void) {
     cancelPending();
     action();
@@ -200,13 +208,13 @@ export function PlayScreen() {
   const botName =
     persona?.name ?? (game.botStyle === "human" ? "Human-like bot" : "Stockfish");
   const botSubtitle = persona
-    ? `${game.botElo} elo · ${persona.style}`
+    ? `${game.botElo} elo, ${persona.style}`
     : `${game.botElo} elo`;
 
   const yourStatus = checking
     ? "blunder check…"
-    : game.coachReviewActive
-      ? "reviewing"
+    : looksBack
+      ? "looking back"
       : game.isPlayersTurn && game.status === "playing"
         ? "your turn"
         : gameOver
@@ -214,16 +222,18 @@ export function PlayScreen() {
           : "waiting";
 
   return (
-    <div className="play-grid mx-auto w-full max-w-[86rem] px-4 pb-6 pt-2">
+    <div className="board-page">
       {/* ——— Board column ——— */}
-      <div className="board-width mx-auto flex [grid-area:board] flex-col items-center gap-2">
+      <div className="board-width mx-auto flex flex-col items-center gap-2">
         <PlayerBar
           name={botName}
           subtitle={botSubtitle}
+          onOpen={() => setDialog("opponent")}
+          openLabel="Change opponent"
           note={
-            // Lives inside the bar so that it never moves the board
-            <span role="status" className="font-bold text-[var(--fg)]" data-testid="risk-alert">
-              {risky && <>Tricky position<span className="hidden sm:inline">. Take your time.</span></>}
+            // For phones, where the words sit below the board. Inside the bar, so it never moves the board
+            <span role="status" className="font-bold text-[var(--fg)] min-[60rem]:sr-only" data-testid="risk-alert">
+              {risky && <>Tricky position</>}
             </span>
           }
           active={game.status === "thinking"}
@@ -261,6 +271,30 @@ export function PlayScreen() {
           }
           statusText={yourStatus}
           statusTestId="turn-indicator"
+          note={
+            looksBack && (
+              <button type="button" className="btn btn-primary py-1" onClick={backToGame} data-testid="back-to-game">
+                Back to the game
+              </button>
+            )
+          }
+          end={
+            <button
+              type="button"
+              aria-label="Settings"
+              aria-haspopup="dialog"
+              title="Settings"
+              className="-mr-2 flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[var(--hover)]"
+              onClick={() => setDialog("settings")}
+              data-testid="open-settings"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <path d="M4 7h9m5 0h2M4 17h2m5 0h9" />
+                <circle cx="15.500" cy="7" r="2.500" />
+                <circle cx="8.500" cy="17" r="2.500" />
+              </svg>
+            </button>
+          }
         />
 
         <div className="w-full">
@@ -273,135 +307,80 @@ export function PlayScreen() {
             onHint={() => void game.requestHint()}
           />
         </div>
-
-        {gameOver && game.botLine && (
-          <p className="text-sm text-[var(--accent)]">“{game.botLine}”</p>
-        )}
       </div>
 
-      {/* ——— What to know right now ——— */}
-      <section className="flex min-w-0 flex-col gap-4 [grid-area:say]">
-        <TurnLight readings={readings} playersTurn={game.isPlayersTurn && !gameOver} live={riskAlertsOn} />
-        <CoachBanner
-          report={showBanner ? latest?.report : undefined}
-          explanation={
-            showBanner
-              ? latest?.explanation
-              : undefined
-          }
-          loading={showBanner && Boolean(latest?.explaining)}
-          bestMoveShown={bestMoveShown}
-          onShowBestMove={
-            latest?.report.bestMove
-              ? () => {
-                  game.showBestMove(
-                    latest.report.fenBefore,
-                    latest.report.bestMove,
-                  );
-                }
-              : undefined
-          }
-          onDismiss={
-            showBanner
-              ? () => {
-                  setDismissed(latest?.report ?? null);
-                  game.clearCoachReview();
-                }
-              : undefined
-          }
-        />
-        {game.coachReviewActive && (
-          <button
-            type="button"
-            className="tabular text-[0.9375rem] text-[var(--accent)] hover:underline"
-            onClick={game.clearCoachReview}
-          >
-            Back to the live position
-          </button>
-        )}
-      </section>
-
-      {/* ——— Tabbed sidebar ——— */}
-      <aside className="flex min-w-0 flex-col [grid-area:side]">
-        <div className="flex min-h-[16rem] flex-1 flex-col">
-          <div className="flex gap-5 border-b border-[var(--border-strong)]">
-            {TABS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`relative py-2 capitalize tabular text-[0.875rem] transition-colors ${
-                  tab === t
-                    ? "text-[var(--fg)]"
-                    : "text-[var(--muted)] hover:text-[var(--fg)]"
-                }`}
-                onClick={() => setTab(t)}
-                data-testid={`tab-${t}`}
-              >
-                {t}
-                {tab === t && (
-                  <span className="absolute inset-x-0 -bottom-px h-0.5 bg-[var(--fg)]" />
-                )}
-              </button>
-            ))}
-          </div>
-
-          {/* Keep all tabs mounted so state (settings, scroll) survives switches */}
-          <div className="flex-1 pt-3">
-            <div className={tab === "coach" ? "" : "hidden"}>
-              <CoachPanel
-                items={coach.items}
-                activePly={coach.latestPly}
-                readings={readings}
-                onSelect={(ply) => {
-                  coach.select(ply);
-                  setDismissed(null);
-                  game.clearCoachReview();
-                }}
+      {/* ——— Beside the board (below it on a phone): the coach, your turn, the moves ——— */}
+      <aside className="play-side">
+        {coachOpen && (
+          <div key={coachTopic} className="coach-slot">
+            {gameOver && !coach.looksBack ? (
+              <CoachSummary
+                title={RESULT_TITLE[gameResult(game.status, game.liveFen, game.playerColor) ?? "draw"]}
                 summary={coach.summary}
-                biggestLesson={coach.biggestLesson}
-                gameOver={gameOver}
+                lesson={coach.biggestLesson}
+                quote={game.botLine}
+                onNewGame={() => leaving(() => game.newGame())}
+                onClose={() => setDismissed(coachTopic)}
               />
-            </div>
-            <div className={tab === "moves" ? "" : "hidden"}>
-              <MoveList
-                history={game.history}
-                viewIndex={game.viewIndex}
-                onScrub={game.scrubTo}
-              />
-            </div>
-            <div className={tab === "opponent" ? "" : "hidden"}>
-              <BotSetup
-                botElo={game.botElo}
-                playerColor={game.playerColor}
-                personalityId={game.personalityId}
-                botStyle={game.botStyle}
-                onBotStyle={(s) => {
-                  leaving(() => {
-                    game.setBotStyle(s);
-                    game.newGame(game.playerColor, game.botElo, null);
-                  });
-                }}
-                onBotElo={(elo) => {
-                  leaving(() => game.newGame(game.playerColor, elo, null));
-                }}
-                onColor={(c) => {
-                  leaving(() => game.newGame(c, game.botElo, game.personalityId));
-                }}
-                onSelectPersonality={(p) => leaving(() => game.selectPersonality(p))}
-              />
-            </div>
-            <div className={tab === "settings" ? "" : "hidden"}>
-              <CoachSettings
-                available={availableLlms}
-                onChange={(s) => {
-                  setBlunderCheckOn(s.blunderCheckMode);
-                  setRiskAlertsOn(s.riskAlerts ?? true);
-                }}
-              />
-            </div>
+            ) : (
+              current && (
+                <CoachVerdict
+                  san={current.san}
+                  item={current.item}
+                  onShowBestMove={
+                    game.coachReviewActive
+                      ? undefined
+                      : () => current.item && game.showBestMove(current.item.report.fenBefore, current.item.report.bestMove)
+                  }
+                  onClose={() => {
+                    setDismissed(coachTopic);
+                    game.clearCoachReview();
+                  }}
+                />
+              )
+            )}
           </div>
-        </div>
+        )}
+        <TurnLight readings={readings} playersTurn={game.isPlayersTurn && !gameOver} live={riskAlertsOn} />
+        <section className="flex min-h-0 flex-col max-[60rem]:max-h-80 min-[60rem]:flex-1">
+          <h2 className="mb-1.5 border-b border-[var(--border-strong)] pb-1.5 text-lg font-semibold">Moves</h2>
+          {game.history.length === 0 && (
+            <p className="text-[var(--muted)]">Click a move here to go back to it and hear the coach again.</p>
+          )}
+          <MoveList
+            history={game.history}
+            viewIndex={game.viewIndex}
+            onScrub={(ply) => {
+              // Only your own moves have a verdict
+              coach.select(ply % 2 === (game.playerColor === "w" ? 0 : 1) ? ply : null);
+              setDismissed(undefined);
+              game.scrubTo(ply);
+            }}
+            verdicts={Object.fromEntries(coach.items.map((i) => [i.ply, i.report.classification]))}
+            risk={new Map(readings.map((r) => [r.ply, r.logit]))}
+          />
+        </section>
       </aside>
+
+      <Dialog open={dialog === "opponent"} title="Choose your opponent" onClose={() => setDialog(null)}>
+        {dialog === "opponent" && (
+          <BotSetup
+            current={{ color: game.playerColor, elo: game.botElo, style: game.botStyle, personalityId: game.personalityId }}
+            gameInProgress={game.history.length > 0 && !gameOver}
+            onStart={start}
+          />
+        )}
+      </Dialog>
+      {/* Always mounted: it also loads the saved settings */}
+      <Dialog open={dialog === "settings"} title="Settings" onClose={() => setDialog(null)}>
+        <CoachSettings
+          available={availableLlms}
+          onChange={(s) => {
+            setBlunderCheckOn(s.blunderCheckMode);
+            setRiskAlertsOn(s.riskAlerts ?? true);
+          }}
+        />
+      </Dialog>
 
       <PromotionPicker
         open={promoting !== null}

@@ -49,3 +49,19 @@ export async function tap(page: Page, ...squares: string[]) {
 }
 
 export const moves = (page: Page) => page.getByTestId("move-list");
+
+/** Open the opponent pop-up by clicking the opponent's name, choose, and start. */
+export async function newOpponent(page: Page, choice: { bot?: string; elo?: string; color?: "White" | "Black" }) {
+  await page.getByTestId("open-opponent").click();
+  if (choice.bot) await page.getByTestId(choice.bot).click();
+  if (choice.elo) await page.getByTestId("bot-elo").selectOption(choice.elo);
+  if (choice.color) await page.getByTestId("player-color").getByText(choice.color).click();
+  await page.getByTestId("start-game").click();
+}
+
+export async function setting(page: Page, id: string, on: boolean) {
+  await page.getByTestId("open-settings").click();
+  await page.getByTestId(id).setChecked(on);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(id)).toBeHidden();
+}
