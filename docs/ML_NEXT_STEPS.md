@@ -71,6 +71,6 @@ Read that carefully: most of the signal is in the simple facts, the gain from th
 
 **Stop rule:** if the gain over the best simple model is under 0.01 AUROC on the new month, ship the simple model and write up the negative result.
 
-## A product decision that is separate from the ML
+## Done since: bot labels
 
-The Stockfish-style labels are misleading for beginners. Either relabel those bots by measured strength, or weaken them until 400 plays like a beginner, and check the result with the harness.
+The Stockfish-style bots measured above were the old ones. They have been re-tuned against real players: see [BOT_RATINGS.md](./BOT_RATINGS.md).

@@ -149,3 +149,14 @@ A: It had those facts and the board, so it had no less information. It failed to
 
 **Q: Why AUROC and not accuracy?**
 A: Only 8% of moves are blunders, so always answering "no blunder" is 92% accurate and useless. AUROC asks how often a real blunder is ranked above a normal move.
+
+## Tuning bots against people
+
+**Q: Why not tune the bots to an Elo number from the harness?**
+A: That scale is anchored to an engine and has no meaning near 400. The yardstick is what real players at each rating give away per move, measured on real games.
+
+**Q: Why can the bot's average loss be computed without playing?**
+A: Its move choice is a formula: every legal move has a known probability. Multiply each by what the move gives away and add up. No sampling noise, so one number (temperature) can be fitted per level by bisection.
+
+**Q: What did the metric miss?**
+A: The first tuned bots matched people on average loss but drifted in won games, because win probability barely changes above 99%. Only playing full games showed it. One metric is never the whole picture.
