@@ -86,3 +86,13 @@ test("openings explain the move that was played; illegal drops are ignored", asy
   await drag(page, "d5", "e5");
   await expect(page.getByTestId("opening-status")).toContainText("Qa5");
 });
+
+test("on the home page the same position gets deeper as the rating rises", async ({ page }) => {
+  await page.goto("/");
+  const water = page.getByTestId("home-water");
+  await expect(water).toContainText("Shallow");
+  await page.locator("#home-elo").focus();
+  await page.keyboard.press("End");
+  await expect(water).toContainText("Deep");
+  await expect(page.getByText("rated 1800")).toBeVisible();
+});

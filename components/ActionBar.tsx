@@ -26,7 +26,7 @@ export function ActionBar({
     <div className="grid w-full grid-cols-4 gap-2">
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn whitespace-nowrap px-1 btn-primary"
         onClick={onNewGame}
         data-testid="new-game"
       >
@@ -34,19 +34,19 @@ export function ActionBar({
       </button>
       <button
         type="button"
-        className="btn btn-ghost"
+        className="btn whitespace-nowrap px-1 btn-ghost"
         onClick={onHint}
         disabled={!playing || hintsRemaining <= 0}
         data-testid="hint"
       >
         Hint
-        <span className="font-[family-name:var(--font-mono)] text-[0.625rem] text-[var(--muted)]">
+        <span className="tabular text-[0.875rem] text-[var(--muted)]">
           {hintsRemaining}
         </span>
       </button>
       <button
         type="button"
-        className="btn btn-ghost"
+        className="btn whitespace-nowrap px-1 btn-ghost"
         onClick={onTakeback}
         disabled={!playing}
         data-testid="takeback"
@@ -55,7 +55,7 @@ export function ActionBar({
       </button>
       <button
         type="button"
-        className="btn btn-ghost hover:border-[var(--danger)]/50 hover:text-[var(--danger)]"
+        className="btn whitespace-nowrap px-1 btn-ghost "
         onClick={onResign}
         disabled={!playing}
       >

@@ -8,7 +8,7 @@ const ICONS: Record<Classification, string> = {
   MISTAKE: "?",
   INACCURACY: "?!",
   BEST: "!",
-  OK: "·",
+  OK: "",
   BOOK: "·",
 };
 
@@ -91,37 +91,37 @@ export function CoachBanner({
 
   return (
     <div
-      className="card relative w-full max-w-[560px] overflow-hidden"
-      style={{ borderLeft: `2px solid ${edge}` }}
+      className="card relative w-full overflow-hidden"
+      style={{ borderTop: `4px solid ${edge}` }}
       data-testid="coach-banner"
     >
       <div className="px-4 pb-4 pt-3.5">
         <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
-          <span className="label">coach</span>
+          {!classification && <span className="label">Coach</span>}
           {classification && (
             <span
-              className={`font-[family-name:var(--font-mono)] text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${verdictColor}`}
+              className={`tabular text-[0.9375rem] font-semibold ${verdictColor}`}
               data-testid="coach-verdict"
             >
               {ICONS[classification]} {VERDICT[classification]}
             </span>
           )}
           {report && (
-            <span className="font-[family-name:var(--font-mono)] text-[0.6875rem] text-[var(--fg)]/70">
+            <span className="tabular text-[0.9375rem] text-[var(--fg)]/70">
               {report.san}
               {report.theme !== "none"
-                ? ` · ${report.theme.replace("_", " ")}`
+                ? `, ${report.theme.replaceAll("_", " ")}`
                 : ""}
             </span>
           )}
           {loading && (
-            <span className="label animate-pulse normal-case">explaining…</span>
+            <span className="label animate-pulse">explaining…</span>
           )}
           {(explanation || loading) && onDismiss && (
             <button
               type="button"
               aria-label="Dismiss"
-              className="ml-auto rounded px-1.5 py-0.5 text-sm leading-none text-[var(--muted)] transition-colors hover:bg-white/5 hover:text-[var(--fg)]"
+              className="ml-auto rounded px-1.5 py-0.5 text-sm leading-none text-[var(--muted)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--fg)]"
               onClick={onDismiss}
             >
               ×
@@ -135,7 +135,7 @@ export function CoachBanner({
           }`}
         >
           {idle
-            ? "Play a move — the coach will call it good, a mistake, or a blunder."
+            ? "Play a move and the coach will tell you what it thinks."
             : loading && !explanation
               ? classification
                 ? `${VERDICT[classification]} on ${report?.san}. Writing your lesson…`
@@ -147,15 +147,15 @@ export function CoachBanner({
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              className="btn btn-accent px-3 py-1.5 font-[family-name:var(--font-mono)] text-[0.6875rem] uppercase tracking-[0.08em]"
+              className="btn btn-accent px-3 py-1.5 tabular text-[0.9375rem]"
               onClick={onShowBestMove}
               data-testid="show-best-move"
             >
               {bestMoveShown ? "Best move shown" : "Show best move"}
-              {bestSan ? ` · ${bestSan}` : ""}
+              {bestSan ? ` (${bestSan})` : ""}
             </button>
             {bestMoveShown && (
-              <span className="text-xs text-[var(--muted)]">
+              <span className="text-sm text-[var(--muted)]">
                 Arrow drawn on the position before your move
               </span>
             )}

@@ -14,17 +14,17 @@ export function BlunderCheckModal({ open, onPlayAnyway, onCancel }: Props) {
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--fg)]/60 p-4"
       role="dialog"
       aria-modal="true"
       data-testid="blunder-check-modal"
     >
       <div
         className="card w-full max-w-md p-6"
-        style={{ borderLeft: "2px solid var(--danger)" }}
+        style={{ borderTop: "6px solid var(--danger)" }}
       >
         <p className="label text-[var(--danger)]">blunder check</p>
-        <h2 className="mt-2 font-[family-name:var(--font-display)] text-xl font-medium tracking-tight">
+        <h2 className="mt-2 font-[family-name:var(--font-display)] text-xl font-medium">
           Hold on.
         </h2>
         <p className="mt-3 text-sm text-[var(--fg)]/85">
@@ -37,7 +37,7 @@ export function BlunderCheckModal({ open, onPlayAnyway, onCancel }: Props) {
             "Is my king safe?",
           ].map((q, i) => (
             <li key={q} className="flex items-baseline gap-2.5">
-              <span className="font-[family-name:var(--font-mono)] text-[0.625rem] text-[var(--danger)]">
+              <span className="tabular text-[0.875rem] text-[var(--danger)]">
                 0{i + 1}
               </span>
               {q}

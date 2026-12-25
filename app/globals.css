@@ -1,22 +1,28 @@
 @import "tailwindcss";
 
 /*
-  Design system — "graphite & ember"
-  Near-black surfaces, hairline borders, one warm accent.
-  All components read these tokens; change them here, retheme everywhere.
+  Design system: a nautical chart.
+  White is deep water, blue is shallow, buff is land, green is theirs.
+  Magenta belongs to hazards alone, as on real charts: never use it for
+  buttons, links or decoration.
 */
 :root {
-  --bg: #09090b;
-  --panel: #101013;
-  --panel-2: #16161a;
-  --border: #1f1f26;
-  --border-strong: #2c2c35;
-  --fg: #ececef;
-  --muted: #70707c;
-  --accent: #dfa93f;
-  --accent-dim: rgba(223, 169, 63, 0.12);
-  --danger: #e5484d;
-  --ok: #4cb782;
+  --bg: #dbebf2;
+  --panel: #fbfdfe;
+  --panel-2: #eaf3f7;
+  --shoal: #b9d9e7;
+  --land: #f1dfa3;
+  --land-strong: #e3c567;
+  --drying: #a9c79b;
+  --border: #b7cedb;
+  --border-strong: #7f9fb2;
+  --fg: #10243b;
+  --muted: #45607a;
+  --accent: #1b5e87;
+  --accent-dim: #d3e6f0;
+  --hover: rgba(16, 36, 59, 0.07);
+  --danger: #a80f63;
+  --ok: #286a4a;
   --background: var(--bg);
   --foreground: var(--fg);
 }
@@ -26,19 +32,22 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
-  --font-mono: var(--font-mono);
+}
+
+/* Alegreya Sans is drawn small; this brings it up to a comfortable size */
+html {
+  font-size: 112.5%;
 }
 
 body {
   background: var(--bg);
   color: var(--fg);
   min-height: 100vh;
-  font-feature-settings: "ss01", "cv05";
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--fg);
+  color: var(--panel);
 }
 
 a {
@@ -51,102 +60,128 @@ button {
 }
 
 :focus-visible {
-  outline: 1px solid var(--accent);
+  outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
 
-/* Thin, quiet scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-*::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 3px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
+
+.tabular {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* Reusable micro-label: mono, uppercase, tracked out */
 .label {
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
   color: var(--muted);
 }
-
-/* Standard card surface */
-.card {
-  border: 1px solid var(--border);
-  background: var(--panel);
-  border-radius: 8px;
+p.label::first-letter,
+.flex-col > .label::first-letter {
+  text-transform: uppercase;
 }
 
-/* Buttons */
+.card {
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  border-radius: 3px;
+}
+
+/* As large as the window allows, so the board and both bars stay in view */
+.board-width {
+  width: min(100%, clamp(18rem, calc(100svh - 15rem), 40rem));
+}
+
+/* Eight marks a side, one per square, between two thin lines */
+.chart-frame {
+  --mark: var(--fg);
+  --w: 9px;
+  --marks: var(--mark) 0 6.25%, var(--panel) 6.25% 12.5%;
+  width: 100%;
+  padding: var(--w);
+  border: 1px solid var(--mark);
+  background:
+    repeating-linear-gradient(90deg, var(--marks)) center top 2px / calc(100% - 2 * var(--w)) 4px no-repeat,
+    repeating-linear-gradient(90deg, var(--marks)) center bottom 2px / calc(100% - 2 * var(--w)) 4px no-repeat,
+    repeating-linear-gradient(0deg, var(--marks)) left 2px center / 4px calc(100% - 2 * var(--w)) no-repeat,
+    repeating-linear-gradient(0deg, var(--marks)) right 2px center / 4px calc(100% - 2 * var(--w)) no-repeat,
+    var(--panel);
+}
+.chart-frame > div {
+  outline: 1px solid var(--mark);
+}
+.chart-frame[data-danger] {
+  --mark: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger);
+}
+
+.boat {
+  transition: transform 500ms ease-in-out;
+}
+
+.boat-slot {
+  transition: left 500ms ease-in-out;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border-radius: 6px;
-  font-size: 0.8125rem;
+  gap: 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  font-size: 0.9375rem;
   font-weight: 500;
-  padding: 0.5rem 0.875rem;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    opacity 120ms ease;
+  line-height: 1.25;
+  padding: 0.45rem 0.75rem;
 }
 .btn-primary {
   background: var(--fg);
-  color: var(--bg);
+  color: var(--panel);
 }
 .btn-primary:hover {
-  opacity: 0.85;
+  background: var(--accent);
 }
-.btn-ghost {
-  border: 1px solid var(--border);
-  color: var(--fg);
-  background: transparent;
-}
-.btn-ghost:hover {
-  border-color: var(--border-strong);
-  background: rgba(255, 255, 255, 0.03);
-}
+.btn-ghost,
 .btn-accent {
-  border: 1px solid rgba(223, 169, 63, 0.35);
-  background: var(--accent-dim);
-  color: var(--accent);
+  border-color: var(--border-strong);
+  color: var(--fg);
+  background: var(--panel);
 }
+.btn-ghost:hover,
 .btn-accent:hover {
-  background: rgba(223, 169, 63, 0.2);
+  border-color: var(--fg);
+}
+.btn[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--panel);
 }
 .btn:disabled {
-  opacity: 0.35;
+  opacity: 0.45;
   pointer-events: none;
 }
 
-/* Inputs / selects */
 .field {
-  border: 1px solid var(--border);
-  background: var(--bg);
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  border-radius: 3px;
   padding: 0.4rem 0.6rem;
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   color: var(--fg);
-  transition: border-color 120ms ease;
 }
-.field:hover {
-  border-color: var(--border-strong);
-}
+.field:hover,
 .field:focus {
-  border-color: var(--accent);
-  outline: none;
+  border-color: var(--fg);
+}
+
+input[type="range"] {
+  accent-color: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

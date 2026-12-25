@@ -29,7 +29,7 @@ export function AuthMenu() {
   if (!configured) {
     return (
       <span
-        className="hidden items-center gap-1.5 font-[family-name:var(--font-mono)] text-[0.625rem] uppercase tracking-[0.12em] text-[var(--muted)] sm:inline-flex"
+        className="hidden items-center gap-1.5 tabular text-[0.875rem] text-[var(--muted)] sm:inline-flex"
         title="Set NEXT_PUBLIC_SUPABASE_URL + ANON_KEY"
       >
         <span className="h-1.5 w-1.5 rounded-full bg-[var(--ok)]" aria-hidden />
@@ -53,7 +53,7 @@ export function AuthMenu() {
 
   if (userEmail) {
     return (
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-2 text-sm">
         <span className="text-[var(--muted)]">{userEmail}</span>
         <button type="button" className="hover:underline" onClick={() => void signOut()}>
           Sign out
@@ -63,13 +63,13 @@ export function AuthMenu() {
   }
 
   return (
-    <div className="flex items-center gap-1 text-xs">
+    <div className="flex items-center gap-1 text-sm">
       <input
         type="email"
         placeholder="email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="field w-28 px-2 py-1 text-xs sm:w-36"
+        className="field w-28 px-2 py-1 text-sm sm:w-36"
       />
       <button type="button" className="hover:underline" onClick={() => void signIn()}>
         Sign in

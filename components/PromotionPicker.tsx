@@ -22,7 +22,7 @@ export function PromotionPicker({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--fg)]/60 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Choose a promotion piece"
@@ -43,7 +43,7 @@ export function PromotionPicker({
               <span className="text-3xl leading-none" aria-hidden>
                 {c.glyph}
               </span>
-              <span className="text-[0.6875rem]">{c.label}</span>
+              <span className="text-[0.9375rem]">{c.label}</span>
             </button>
           ))}
         </div>

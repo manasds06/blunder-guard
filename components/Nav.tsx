@@ -17,17 +17,20 @@ export function Nav() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[var(--border-strong)] bg-[var(--panel)]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0">
         <Link
           href="/"
-          className="flex items-baseline gap-2 font-[family-name:var(--font-display)] text-[0.9375rem] font-semibold tracking-tight"
+          className="flex items-center gap-2 font-[family-name:var(--font-display)] text-xl font-bold"
         >
-          <span
-            aria-hidden
-            className="inline-block h-2 w-2 rounded-[2px] bg-[var(--accent)]"
-          />
-          blunderguard
+          <svg viewBox="0 0 16 24" className="h-6 w-4" aria-hidden>
+            {/* An isolated-danger buoy: two black balls over a black and red post */}
+            <circle cx="8" cy="3" r="3" fill="var(--fg)" />
+            <circle cx="8" cy="9.5" r="3" fill="var(--fg)" />
+            <path d="M6 13.5h4v3H6zM5 20h6v3H5z" fill="var(--fg)" />
+            <path d="M5.6 16.5h4.8l.6 3.5H5z" fill="var(--danger)" />
+          </svg>
+          Blunder Guard
         </Link>
         <nav className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center justify-between gap-0.5 sm:mx-0 sm:w-auto">
           {links.map((l) => {
@@ -36,9 +39,9 @@ export function Nav() {
               <Link
                 key={l.href}
                 href={l.href}
-                className={`rounded-md px-2 py-1.5 font-[family-name:var(--font-mono)] text-[0.6875rem] uppercase tracking-[0.04em] sm:px-2.5 sm:py-1 sm:tracking-[0.12em] transition-colors ${
+                className={`rounded-[3px] px-1.5 py-1.5 text-[0.9rem] sm:text-base sm:px-2.5 sm:py-1 transition-colors ${
                   active
-                    ? "bg-[var(--panel-2)] text-[var(--fg)]"
+                    ? "font-bold text-[var(--fg)] underline decoration-2 underline-offset-4"
                     : "text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >

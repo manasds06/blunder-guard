@@ -116,6 +116,8 @@ test("a tricky position is announced, and the alert can be turned off", async ({
   await seedGame(page, QUIET_GAME);
   const alert = page.getByTestId("risk-alert");
   await expect(alert).toContainText("Tricky position");
+  await expect(page.getByTestId("depth-panel")).toContainText("Shallow water");
+  await expect(page.locator(".chart-frame")).toHaveAttribute("data-danger", "true");
   const barHeight = () => page.getByTestId("risk-alert").evaluate((e) => e.parentElement!.parentElement!.offsetHeight);
   const withAlert = await barHeight();
   await page.getByTestId("tab-settings").click();
@@ -140,8 +142,9 @@ test("a tricky position is announced, and the alert can be turned off", async ({
 test("a safe position shows no alert, and neither does the opening", async ({ page }) => {
   await stubRisk(page, -5);
   await seedGame(page, QUIET_GAME);
-  await page.waitForTimeout(1500);
+  await expect(page.getByTestId("depth-panel")).toContainText("Deep water");
   await expect(page.getByTestId("risk-alert")).toBeEmpty();
+  await expect(page.locator(".chart-frame")).not.toHaveAttribute("data-danger");
   // Fresh page, first move, and a model that would call anything risky
   await page.unroute("**/models/blunder-trees.json");
   await stubRisk(page, 5);
@@ -152,4 +155,15 @@ test("a safe position shows no alert, and neither does the opening", async ({ pa
   await expect(moves(page)).not.toContainText("e4");
   await page.waitForTimeout(1500);
   await expect(page.getByTestId("risk-alert")).toBeEmpty();
+});
+
+test("the danger map rings hanging pieces and leaves the board playable", async ({ page }) => {
+  // The d6 pawn attacks the knight on e5, and the f6 knight attacks the loose e4 pawn
+  await seedGame(page, ["e4", "e5", "Nf3", "Nf6", "Nxe5", "d6"]);
+  await page.getByTestId("danger-map-toggle").click();
+  await expect(page.getByTestId("danger-map").locator(".border-dotted")).toHaveCount(2);
+  await page.getByTestId("tab-settings").click();
+  await page.getByTestId("blunder-check-toggle").uncheck();
+  await tap(page, "e5", "f3");
+  await expect(moves(page)).toContainText("4.Nf3");
 });

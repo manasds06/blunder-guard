@@ -13,7 +13,7 @@ const ICONS: Record<Classification, string> = {
 
 const COLORS: Record<Classification, string> = {
   BLUNDER: "text-[var(--danger)]",
-  MISTAKE: "text-[#e8843f]",
+  MISTAKE: "text-[var(--danger)]",
   INACCURACY: "text-[var(--accent)]",
   BEST: "text-[var(--ok)]",
   OK: "text-[var(--muted)]",
@@ -63,9 +63,9 @@ export function CoachPanel({
   return (
     <div className="flex flex-col gap-3">
       {gameOver && summary && (
-        <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
-          <p className="label">post-game</p>
-          <p className="mt-1.5 font-[family-name:var(--font-mono)] text-xs text-[var(--fg)]/80">
+        <div className="rounded-[3px] border border-[var(--border)] bg-[var(--bg)] p-3">
+          <p className="label">After the game</p>
+          <p className="mt-1.5 tabular text-sm text-[var(--fg)]/80">
             ?? {summary.blunders} · ? {summary.mistakes} · ?!{" "}
             {summary.inaccuracies} · ! {summary.best}
           </p>
@@ -83,7 +83,7 @@ export function CoachPanel({
       >
         {flagged.length === 0 && (
           <li className="text-sm text-[var(--muted)]">
-            Play a move — every verdict lands here. Click one to revisit it.
+            Your moves will be listed here. Select one to see the coach’s verdict again.
           </li>
         )}
         {flagged.map((item) => {
@@ -92,10 +92,10 @@ export function CoachPanel({
             <li key={item.ply}>
               <button
                 type="button"
-                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left font-[family-name:var(--font-mono)] text-xs transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-[3px] px-2 py-1.5 text-left tabular text-sm transition-colors ${
                   active
                     ? "bg-[var(--accent-dim)] text-[var(--fg)]"
-                    : "hover:bg-white/5"
+                    : "hover:bg-[var(--hover)]"
                 }`}
                 onClick={() => onSelect(item.ply)}
               >

@@ -1,8 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { ChartFrame } from "@/components/ChartFrame";
+import { boardTheme } from "@/lib/ui/board";
 import { Chessboard, type PieceDropHandlerArgs } from "react-chessboard";
 
+import { DangerMap, controlStyles } from "@/components/DangerMap";
+import { boardControl } from "@/lib/chess/control";
 import { useTapToMove } from "@/components/useTapToMove";
 
 type Props = {
@@ -12,6 +16,9 @@ type Props = {
   lastMove: { from: string; to: string } | null;
   hintArrow: { from: string; to: string } | null;
   onMove: (from: string, to: string) => boolean;
+  /** Players at this level often go wrong here */
+  danger: boolean;
+  dangerMap: boolean;
 };
 
 /**
@@ -25,20 +32,26 @@ export function GameBoard({
   lastMove,
   hintArrow,
   onMove,
+  danger,
+  dangerMap,
 }: Props) {
+  const control = useMemo(
+    () => (dangerMap ? boardControl(fen, orientation === "white" ? "w" : "b") : null),
+    [dangerMap, fen, orientation],
+  );
   const { tapStyles, onSquareClick } = useTapToMove({ fen, enabled: allowMoves, onMove });
 
   const squareStyles = useMemo(() => {
-    const styles: Record<string, React.CSSProperties> = {};
+    const styles: Record<string, React.CSSProperties> = control ? controlStyles(control) : {};
     if (lastMove) {
-      styles[lastMove.from] = { backgroundColor: "rgba(223, 169, 63, 0.28)" };
-      styles[lastMove.to] = { backgroundColor: "rgba(223, 169, 63, 0.45)" };
+      styles[lastMove.from] = { backgroundColor: "var(--land)" };
+      styles[lastMove.to] = { backgroundColor: "var(--land-strong)" };
     }
     for (const [square, style] of Object.entries(tapStyles)) {
       styles[square] = { ...styles[square], ...style };
     }
     return styles;
-  }, [lastMove, tapStyles]);
+  }, [control, lastMove, tapStyles]);
 
   const arrows = useMemo(() => {
     if (!hintArrow) return [];
@@ -46,7 +59,7 @@ export function GameBoard({
       {
         startSquare: hintArrow.from,
         endSquare: hintArrow.to,
-        color: "rgba(76, 183, 130, 0.9)",
+        color: "#1b5e87",
       },
     ];
   }, [hintArrow]);
@@ -61,19 +74,7 @@ export function GameBoard({
       onSquareClick,
       arrows,
       allowDrawingArrows: false,
-      // Graphite board — matches the app's near-black surfaces
-      darkSquareStyle: { backgroundColor: "#3d3d47" },
-      lightSquareStyle: { backgroundColor: "#8a8a96" },
-      darkSquareNotationStyle: { color: "#8a8a96", fontSize: "11px" },
-      lightSquareNotationStyle: { color: "#3d3d47", fontSize: "11px" },
-      dropSquareStyle: { boxShadow: "inset 0 0 0 2px rgba(223,169,63,0.8)" },
-      boardStyle: {
-        borderRadius: "8px",
-        overflow: "hidden",
-        border: "1px solid var(--border-strong)",
-        width: "100%",
-        maxWidth: "560px",
-      },
+      ...boardTheme,
       onPieceDrop: ({
         sourceSquare,
         targetSquare,
@@ -86,11 +87,11 @@ export function GameBoard({
   );
 
   return (
-    <div
-      className="w-full max-w-[560px] mx-auto aspect-square"
-      data-testid="game-board"
-    >
-      <Chessboard options={options} />
-    </div>
+    <ChartFrame danger={danger}>
+      <div className="absolute inset-0" data-testid="game-board">
+        <Chessboard options={options} />
+      </div>
+      {control && <DangerMap control={control} orientation={orientation} />}
+    </ChartFrame>
   );
 }
