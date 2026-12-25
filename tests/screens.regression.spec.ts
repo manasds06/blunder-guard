@@ -71,7 +71,7 @@ test("analysis looks at the chosen side and admits when a PGN is broken", async 
   await page.getByTestId("analyze-color").getByText("Black").click();
   await page.getByTestId("analyze-btn").click();
   await expect(page.getByTestId("pgn-warning")).toContainText("4. Zz9", { timeout: 40_000 });
-  await expect(page.getByRole("button", { name: /^f6/ })).toBeVisible();
+  await expect(page.getByTestId("move-list").getByText("f6", { exact: true })).toBeVisible();
 });
 
 test("openings explain the move that was played; illegal drops are ignored", async ({ page }) => {
